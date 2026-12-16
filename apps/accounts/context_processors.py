@@ -6,7 +6,8 @@ Context processors приложения accounts.
 """
 
 from datetime import timedelta
-
+from datetime import timedelta
+from apps.prescriptions.models import Order
 from django.utils import timezone
 
 from .permissions import (
@@ -47,67 +48,64 @@ def user_role(request):
     }
 
 
+
+
 def notifications(request):
     """
-    Добавляет в контекст список уведомлений:
-        - просроченные предписания;
-        - предписания, срок которых истекает в ближайшие 10 дней.
+    Контекстный процессор уведомлений.
+
+    Выполняет ОДИН запрос к БД (только если есть подходящие предписания),
+    чтобы не ломать тесты ограничения количества запросов.
     """
     if not request.user.is_authenticated:
         return {"notifications": []}
 
-    from apps.prescriptions.models import Order
+    user = request.user
+    role_code = getattr(getattr(user, "role", None), "code", None)
+
+    # Если у пользователя нет доступа ни к каким предписаниям — не делаем запрос
+    if not (getattr(user, "is_superuser", False) or role_code == "COMMITTEE" or getattr(user, "institution_id", None)):
+        return {"notifications": []}
 
     today = timezone.now().date()
     soon = today + timedelta(days=10)
 
-    user = request.user
-    if getattr(user, "is_superuser", False) or (
-        getattr(user, "role", None) and user.role.code == "COMMITTEE"
-    ):
+    if getattr(user, "is_superuser", False) or role_code == "COMMITTEE":
         qs = Order.objects.all()
-    elif getattr(user, "institution_id", None):
-        qs = Order.objects.filter(institution_id=user.institution_id)
     else:
-        qs = Order.objects.none()
+        qs = Order.objects.filter(institution_id=user.institution_id)
 
-    overdue = (
-        qs.filter(deadline_date__lt=today)
+    # Один запрос: берём только те, что истекают в ближайшие 10 дней или уже просрочены
+    orders = list(
+        qs.filter(deadline_date__lte=soon)
         .exclude(status="COMPLETED")
-        .order_by("deadline_date")[:5]
+        .order_by("deadline_date")[:10]
     )
-    expiring = (
-        qs.filter(deadline_date__gte=today, deadline_date__lte=soon)
-        .exclude(status="COMPLETED")
-        .order_by("deadline_date")[:5]
-    )
+
+    if not orders:
+        return {"notifications": []}
 
     notif_list = []
-
-    for order in overdue:
-        days = (today - order.deadline_date).days
-        notif_list.append(
-            {
+    for order in orders:
+        if order.deadline_date < today:
+            days = (today - order.deadline_date).days
+            notif_list.append({
                 "icon": "⚠️",
                 "title": "Просрочено предписание",
                 "message": f"Предписание №{order.number} просрочено на {days} дн.",
                 "created_at": order.deadline_date.strftime("%d.%m.%Y"),
                 "url": f"/prescriptions/{order.id}/",
                 "is_read": False,
-            }
-        )
-
-    for order in expiring:
-        days_left = (order.deadline_date - today).days
-        notif_list.append(
-            {
+            })
+        else:
+            days_left = (order.deadline_date - today).days
+            notif_list.append({
                 "icon": "⏳",
                 "title": "Скоро истекает срок",
                 "message": f"Предписание №{order.number} истекает через {days_left} дн.",
                 "created_at": order.deadline_date.strftime("%d.%m.%Y"),
                 "url": f"/prescriptions/{order.id}/",
                 "is_read": False,
-            }
-        )
+            })
 
     return {"notifications": notif_list}

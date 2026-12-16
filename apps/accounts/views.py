@@ -34,16 +34,27 @@ def get_redirect_url(user):
     Определяет безопасную стартовую страницу пользователя
     после успешной авторизации.
 
-    Все авторизованные пользователи (включая администратора)
-    перенаправляются на дашборд комитета.
+    Правила:
+        Django-superuser / ADMIN:
+            административная панель.
+        COMMITTEE:
+            общий дашборд Комитета образования.
+        DIRECTOR:
+            дашборд собственного учреждения.
+        Неизвестная роль или директор без учреждения:
+            None (отказ).
 
-    Для DIRECTOR без учреждения возвращается None,
-    чтобы не допустить некорректный вход.
+    Используется стратегия deny by default.
     """
     if not getattr(user, "is_authenticated", False):
         return None
 
-    # Все, у кого корректно настроена учётная запись, идут на дашборд
+    if can_access_admin_panel(user):
+        return reverse("admin_panel:admin_panel")
+
+    if is_committee(user):
+        return reverse("committee_dashboard")
+
     if is_director(user):
         if user.institution_id is None:
             return None
@@ -52,8 +63,7 @@ def get_redirect_url(user):
             kwargs={"institution_id": user.institution_id},
         )
 
-    # ADMIN, COMMITTEE, суперпользователь — на общий дашборд
-    return reverse("committee_dashboard")
+    return None
 
 
 def login_view(request):
