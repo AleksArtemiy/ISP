@@ -197,6 +197,9 @@ class User(AbstractBaseUser, PermissionsMixin):
         phone (str | None):
             Контактный телефон.
 
+        avatar (ImageField | None):
+            Аватар пользователя (изображение профиля).
+
         password (str):
             Хэш пароля. В базе данных хранится в колонке password_hash.
 
@@ -253,6 +256,14 @@ class User(AbstractBaseUser, PermissionsMixin):
         max_length=30,
         blank=True,
         null=True,
+    )
+
+    # Аватар пользователя (добавлено для профиля)
+    avatar = models.ImageField(
+        upload_to="avatars/",
+        blank=True,
+        null=True,
+        verbose_name="Аватар",
     )
 
     # В существующей таблице БД поле называется password_hash.

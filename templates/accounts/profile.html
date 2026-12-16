@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Профиль | Реестр предписаний{% endblock %}
+
+{% block extra_css %}
+<style>
+    .profile-layout {
+        display: flex;
+        gap: 2rem;
+        max-width: 1100px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        align-items: flex-start;
+    }
+    .profile-sidebar {
+        width: 260px;
+        flex-shrink: 0;
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 20px rgba(15, 59, 92, 0.08);
+        border: 1px solid #e2e8f0;
+        text-align: center;
+    }
+    .profile-avatar {
+        width: 96px;
+        height: 96px;
+        border-radius: 50%;
+        object-fit: cover;
+        margin: 0 auto 0.75rem;
+        background: #dbeafe;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        font-weight: 700;
+        color: #1d4ed8;
+        overflow: hidden;
+    }
+    .profile-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .profile-sidebar h2 {
+        font-size: 1.15rem;
+        margin: 0.25rem 0 0.15rem;
+    }
+    .profile-sidebar .email {
+        color: #64748b;
+        font-size: 0.9rem;
+        margin-bottom: 1rem;
+        word-break: break-all;
+    }
+    .profile-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        margin-top: 1.25rem;
+        text-align: left;
+    }
+    .profile-nav a {
+        padding: 0.6rem 0.9rem;
+        border-radius: 12px;
+        text-decoration: none;
+        color: #1e293b;
+        font-size: 0.95rem;
+        transition: background 0.2s;
+    }
+    .profile-nav a:hover {
+        background: #f1f5f9;
+    }
+    .profile-nav a.active {
+        background: #fef9c3;
+        color: #854d0e;
+        font-weight: 600;
+    }
+    .profile-main {
+        flex: 1;
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 2rem;
+        box-shadow: 0 4px 20px rgba(15, 59, 92, 0.08);
+        border: 1px solid #e2e8f0;
+    }
+    .profile-main h1 {
+        margin-top: 0;
+        font-size: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+    .form-row {
+        margin-bottom: 1.1rem;
+    }
+    .form-row label {
+        display: block;
+        font-weight: 600;
+        font-size: 0.9rem;
+        margin-bottom: 0.35rem;
+        color: #334155;
+    }
+    .form-row input[type="text"],
+    .form-row input[type="email"],
+    .form-row input[type="tel"],
+    .form-row input[type="file"] {
+        width: 100%;
+        padding: 0.65rem 0.9rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        font-size: 0.95rem;
+        background: #f8fafc;
+        box-sizing: border-box;
+    }
+    .form-row input:focus {
+        outline: none;
+        border-color: #0f3b5c;
+        background: #fff;
+    }
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+    }
+    .btn-save {
+        padding: 0.7rem 2rem;
+        background: #0f3b5c;
+        color: #fff;
+        border: none;
+        border-radius: 40px;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 0.95rem;
+    }
+    .btn-save:hover {
+        background: #0b2d47;
+    }
+    .btn-outline {
+        padding: 0.7rem 1.6rem;
+        border-radius: 40px;
+        border: 1px solid #0f3b5c;
+        color: #0f3b5c;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.95rem;
+        display: inline-block;
+    }
+    @media (max-width: 800px) {
+        .profile-layout { flex-direction: column; }
+        .profile-sidebar { width: 100%; }
+        .form-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="profile-layout">
+
+    <aside class="profile-sidebar">
+        <div class="profile-avatar">
+            {% if user.avatar %}
+                <img src="{{ user.avatar.url }}" alt="Аватар">
+            {% else %}
+                {{ user.first_name|first|default:"А" }}{{ user.last_name|first|default:"П" }}
+            {% endif %}
+        </div>
+        <h2>{{ user.get_full_name|default:user.email }}</h2>
+        <div class="email">{{ user.email }}</div>
+
+        <nav class="profile-nav">
+            <a href="{% url 'accounts:profile' %}" class="active">👤 Профиль</a>
+            <a href="{% url 'accounts:settings' %}">⚙️ Настройки</a>
+            <a href="{% url 'committee_dashboard' %}">📊 На дашборд</a>
+            {% if user.is_superuser or can_manage_system %}
+            <a href="{% url 'admin_panel:admin_panel' %}">🛠 Управление</a>
+            {% endif %}
+        </nav>
+    </aside>
+
+    <main class="profile-main">
+        <h1>Редактирование профиля</h1>
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="form-row">
+                <label>Аватар</label>
+                <input type="file" name="avatar" accept="image/*">
+            </div>
+
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>Имя</label>
+                    <input type="text" name="first_name" value="{{ user.first_name }}">
+                </div>
+                <div class="form-row">
+                    <label>Фамилия</label>
+                    <input type="text" name="last_name" value="{{ user.last_name }}">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <label>Отчество</label>
+                <input type="text" name="patronymic" value="{{ user.patronymic|default:'' }}">
+            </div>
+
+            <div class="form-row">
+                <label>Email</label>
+                <input type="email" name="email" value="{{ user.email }}" required>
+            </div>
+
+            <div class="form-row">
+                <label>Телефон</label>
+                <input type="tel" name="phone" value="{{ user.phone|default:'' }}" placeholder="+7 (___) ___-__-__">
+            </div>
+
+            <div style="margin-top:1.5rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
+                <button type="submit" class="btn-save">💾 Сохранить изменения</button>
+                <a href="{% url 'committee_dashboard' %}" class="btn-outline">← Назад</a>
+            </div>
+        </form>
+    </main>
+</div>
+{% endblock %}

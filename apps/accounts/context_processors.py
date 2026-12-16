@@ -2,8 +2,12 @@
 Context processors приложения accounts.
 
 Модуль добавляет информацию о текущей роли пользователя
-в контекст Django Templates.
+и уведомлениях в контекст Django Templates.
 """
+
+from datetime import timedelta
+
+from django.utils import timezone
 
 from .permissions import (
     can_access_admin_panel,
@@ -18,36 +22,7 @@ def user_role(request):
     """
     Добавляет в контекст переменную user_role для отображения
     роли текущего пользователя в интерфейсе.
-
-    Роль определяется по стабильному полю Role.code,
-    а не по человекочитаемому Role.name.
-
-    Значения:
-
-        Администратор
-            Django-superuser или пользователь с ролью ADMIN.
-
-        Комитет образования
-            Пользователь с ролью COMMITTEE.
-
-        Директор
-            Пользователь с ролью DIRECTOR.
-
-        Пользователь
-            Авторизованный пользователь с неизвестной
-            или некорректно настроенной ролью.
-
-        None
-            Неавторизованный пользователь.
-
-    Важно:
-        Эта функция отвечает только за отображение роли.
-
-        Наличие определённого значения user_role в шаблоне
-        не является механизмом авторизации. Все проверки доступа
-        должны выполняться на сервере.
     """
-
     if not request.user.is_authenticated:
         return {
             "user_role": None,
@@ -70,3 +45,69 @@ def user_role(request):
         "can_manage_system": can_access_admin_panel(request.user),
         "can_view_all_institutions": can_access_all_institutions(request.user),
     }
+
+
+def notifications(request):
+    """
+    Добавляет в контекст список уведомлений:
+        - просроченные предписания;
+        - предписания, срок которых истекает в ближайшие 10 дней.
+    """
+    if not request.user.is_authenticated:
+        return {"notifications": []}
+
+    from apps.prescriptions.models import Order
+
+    today = timezone.now().date()
+    soon = today + timedelta(days=10)
+
+    user = request.user
+    if getattr(user, "is_superuser", False) or (
+        getattr(user, "role", None) and user.role.code == "COMMITTEE"
+    ):
+        qs = Order.objects.all()
+    elif getattr(user, "institution_id", None):
+        qs = Order.objects.filter(institution_id=user.institution_id)
+    else:
+        qs = Order.objects.none()
+
+    overdue = (
+        qs.filter(deadline_date__lt=today)
+        .exclude(status="COMPLETED")
+        .order_by("deadline_date")[:5]
+    )
+    expiring = (
+        qs.filter(deadline_date__gte=today, deadline_date__lte=soon)
+        .exclude(status="COMPLETED")
+        .order_by("deadline_date")[:5]
+    )
+
+    notif_list = []
+
+    for order in overdue:
+        days = (today - order.deadline_date).days
+        notif_list.append(
+            {
+                "icon": "⚠️",
+                "title": "Просрочено предписание",
+                "message": f"Предписание №{order.number} просрочено на {days} дн.",
+                "created_at": order.deadline_date.strftime("%d.%m.%Y"),
+                "url": f"/prescriptions/{order.id}/",
+                "is_read": False,
+            }
+        )
+
+    for order in expiring:
+        days_left = (order.deadline_date - today).days
+        notif_list.append(
+            {
+                "icon": "⏳",
+                "title": "Скоро истекает срок",
+                "message": f"Предписание №{order.number} истекает через {days_left} дн.",
+                "created_at": order.deadline_date.strftime("%d.%m.%Y"),
+                "url": f"/prescriptions/{order.id}/",
+                "is_read": False,
+            }
+        )
+
+    return {"notifications": notif_list}
