@@ -5,9 +5,15 @@
 
     - авторизацию пользователя;
     - завершение пользовательской сессии;
-    - определение стартовой страницы после входа;
-    - просмотр и редактирование профиля пользователя.
+    - безопасное определение стартовой страницы после входа;
+    - просмотр и редактирование собственного профиля;
+    - защищённую выдачу собственного аватара.
+
+Проверки ролей выполняются через централизованный модуль
+``apps.accounts.permissions`` и стабильное поле ``Role.code``.
 """
+
+from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth import (
@@ -16,32 +22,32 @@ from django.contrib.auth import (
     logout,
 )
 from django.contrib.auth.decorators import login_required
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_POST
-from .permissions import can_access_admin_panel
-from .throttling import reserve_login_attempt, release_login_attempt
+from django.views.decorators.http import require_GET, require_POST
 
+from .forms import ProfileForm
 from .permissions import (
+    can_access_admin_panel,
     is_committee,
     is_director,
-    is_django_admin,
 )
+from .throttling import reserve_login_attempt, release_login_attempt
 
 
 def get_redirect_url(user):
     """
-    Определяет безопасную стартовую страницу пользователя
-    после успешной авторизации.
+    Определяет безопасную стартовую страницу после успешного входа.
 
     Правила:
         Django-superuser / ADMIN:
-            административная панель.
+            прикладная административная панель.
         COMMITTEE:
             общий дашборд Комитета образования.
         DIRECTOR:
             дашборд собственного учреждения.
-        Неизвестная роль или директор без учреждения:
+        Неизвестная роль или DIRECTOR без учреждения:
             None (отказ).
 
     Используется стратегия deny by default.
@@ -69,6 +75,10 @@ def get_redirect_url(user):
 def login_view(request):
     """
     Выполняет авторизацию пользователя по email и паролю.
+
+    Для отсутствующего email, неверного пароля и неактивной учётной записи
+    не раскрывается отдельная причина ошибки. До проверки пароля применяется
+    общий механизм LoginThrottle.
     """
     if request.user.is_authenticated:
         redirect_url = get_redirect_url(request.user)
@@ -78,7 +88,10 @@ def login_view(request):
         logout(request)
         messages.error(
             request,
-            "Учётная запись настроена некорректно. Обратитесь к администратору системы.",
+            (
+                "Учётная запись настроена некорректно. "
+                "Обратитесь к администратору системы."
+            ),
         )
         return render(request, "accounts/login.html")
 
@@ -87,39 +100,67 @@ def login_view(request):
         password = request.POST.get("password", "")
 
         if not email:
-            messages.error(request, "Пожалуйста, введите email.")
+            messages.error(
+                request,
+                "Пожалуйста, введите email.",
+            )
             return render(request, "accounts/login.html")
 
         if not password:
-            messages.error(request, "Пожалуйста, введите пароль.")
+            messages.error(
+                request,
+                "Пожалуйста, введите пароль.",
+            )
             return render(request, "accounts/login.html")
 
-        attempt = reserve_login_attempt(request, email)
+        attempt = reserve_login_attempt(
+            request,
+            email,
+        )
         if attempt is None:
-            messages.error(request, "Слишком много попыток входа. Повторите через 15 минут.")
-            response = render(request, "accounts/login.html", status=429)
+            messages.error(
+                request,
+                "Слишком много попыток входа. Повторите через 15 минут.",
+            )
+            response = render(
+                request,
+                "accounts/login.html",
+                status=429,
+            )
             response["Retry-After"] = "900"
             return response
 
-        user = authenticate(request, username=email, password=password)
+        user = authenticate(
+            request,
+            username=email,
+            password=password,
+        )
 
         if user is not None:
             release_login_attempt(attempt)
 
         if user is None:
-            messages.error(request, "Неверный email или пароль.")
-            return render(request, "accounts/login.html")
-
-        redirect_url = get_redirect_url(user)
-
-        if redirect_url is None:
             messages.error(
                 request,
-                "Учётная запись настроена некорректно. Обратитесь к администратору системы.",
+                "Неверный email или пароль.",
             )
             return render(request, "accounts/login.html")
 
-        login(request, user)
+        redirect_url = get_redirect_url(user)
+        if redirect_url is None:
+            messages.error(
+                request,
+                (
+                    "Учётная запись настроена некорректно. "
+                    "Обратитесь к администратору системы."
+                ),
+            )
+            return render(request, "accounts/login.html")
+
+        login(
+            request,
+            user,
+        )
         return redirect(redirect_url)
 
     return render(request, "accounts/login.html")
@@ -129,8 +170,10 @@ def login_view(request):
 @require_POST
 def logout_view(request):
     """
-    Завершает пользовательскую сессию и перенаправляет
-    пользователя на страницу входа.
+    Завершает пользовательскую сессию.
+
+    Logout оставлен POST-only, чтобы внешняя ссылка или GET-запрос не могли
+    завершить сессию пользователя без его явного действия.
     """
     logout(request)
     return redirect("login")
@@ -139,27 +182,110 @@ def logout_view(request):
 @login_required
 def profile_view(request):
     """
-    Отображает и сохраняет профиль пользователя.
+    Показывает и редактирует профиль текущего пользователя.
+
+    Редактируются только безопасные пользовательские поля. Роль, учреждение,
+    ``is_staff`` и ``is_superuser`` не входят в форму и не могут быть изменены
+    подменой POST-параметров.
     """
     user = request.user
+    old_avatar_name = user.avatar.name if user.avatar else ""
+    old_avatar_storage = user.avatar.storage if user.avatar else None
 
-    if request.method == "POST":
-        user.email = request.POST.get("email", user.email).strip()
-        user.first_name = request.POST.get("first_name", user.first_name).strip()
-        user.last_name = request.POST.get("last_name", user.last_name).strip()
-        user.patronymic = request.POST.get("patronymic", user.patronymic or "").strip()
-        user.phone = request.POST.get("phone", user.phone or "").strip()
+    form = ProfileForm(
+        request.POST or None,
+        request.FILES or None,
+        instance=user,
+    )
 
-        if request.FILES.get("avatar"):
-            user.avatar = request.FILES["avatar"]
+    if request.method == "POST" and form.is_valid():
+        updated_user = form.save()
+        new_avatar_name = (
+            updated_user.avatar.name
+            if updated_user.avatar
+            else ""
+        )
 
-        user.save()
-        messages.success(request, "Профиль успешно обновлён.")
+        if (
+            "avatar" in form.changed_data
+            and old_avatar_storage is not None
+            and old_avatar_name
+            and old_avatar_name != new_avatar_name
+        ):
+            old_avatar_storage.delete(old_avatar_name)
+
+        messages.success(
+            request,
+            "Профиль успешно обновлён.",
+        )
         return redirect("accounts:profile")
 
-    return render(request, "accounts/profile.html", {"user": user})
+    return render(
+        request,
+        "accounts/profile.html",
+        {
+            "form": form,
+        },
+    )
+
+
+@login_required
+@require_GET
+def avatar_view(request):
+    """
+    Выдаёт аватар только авторизованному владельцу профиля.
+
+    Общий ``/media/`` остаётся закрытым, поскольку в MEDIA_ROOT также лежат
+    приватные документы предписаний. Разрешены только расширения, которые
+    создаёт ``ProfileForm`` после повторного кодирования изображения.
+    """
+    avatar = request.user.avatar
+    if not avatar:
+        raise Http404("Аватар не задан.")
+
+    suffix = Path(avatar.name).suffix.lower()
+    content_types = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }
+    content_type = content_types.get(suffix)
+    if content_type is None:
+        raise Http404("Недопустимый формат аватара.")
+
+    try:
+        file_handle = avatar.storage.open(
+            avatar.name,
+            "rb",
+        )
+    except (FileNotFoundError, OSError, ValueError) as exc:
+        raise Http404("Файл аватара не найден.") from exc
+
+    response = FileResponse(
+        file_handle,
+        as_attachment=False,
+        filename=f"avatar{suffix}",
+        content_type=content_type,
+    )
+    response["Cache-Control"] = "private, max-age=300"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cross-Origin-Resource-Policy"] = "same-origin"
+    return response
 
 
 @login_required
 def settings_view(request):
-    return render(request, "accounts/settings.html", {"user": request.user})
+    """
+    Показывает информационную страницу настроек.
+
+    Параметры, для которых ещё нет серверной реализации, явно помечаются
+    в шаблоне как находящиеся в разработке и не имитируют сохранение.
+    """
+    return render(
+        request,
+        "accounts/settings.html",
+        {
+            "user": request.user,
+        },
+    )

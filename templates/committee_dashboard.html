@@ -44,9 +44,6 @@
                      style="display:none; position:absolute; right:0; top:46px; width:340px; max-height:420px; background:#fff; border-radius:16px; box-shadow:0 10px 30px rgba(15,59,92,0.15); border:1px solid #e2e8f0; z-index:1000; overflow:hidden;">
                     <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border-bottom:1px solid #f1f5f9;">
                         <strong style="font-size:15px; color:#0f172a;">Уведомления</strong>
-                        {% if notifications %}
-                        <a href="#" id="markAllRead" style="font-size:12px; color:#0f3b5c; text-decoration:none; font-weight:600;">Прочитать все</a>
-                        {% endif %}
                     </div>
 
                     <div style="max-height:340px; overflow-y:auto;">
@@ -77,7 +74,15 @@
 
             <div class="divider"></div>
             <div class="profile" id="profileBtn">
-                <div class="avatar">АП</div>
+                <div class="avatar">
+    {% if user.avatar %}
+        <img src="{% url 'accounts:avatar' %}"
+             alt="Аватар пользователя"
+             style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
+    {% else %}
+        {{ user.first_name|first|default:"А" }}{{ user.last_name|first|default:"П" }}
+    {% endif %}
+</div>
                 <div class="profile-info">
                     <h3>{{ user.get_full_name|default:"Петров А.И." }}</h3>
                     <span>{{ user_role|default:"Администратор" }}</span>
@@ -424,20 +429,6 @@
             });
         }
 
-        const markAll = document.getElementById('markAllRead');
-        if (markAll) {
-            markAll.addEventListener('click', function(e) {
-                e.preventDefault();
-                document.querySelectorAll('.notif-item.unread').forEach(item => {
-                    item.classList.remove('unread');
-                    item.style.background = 'transparent';
-                    const dot = item.querySelector('span[style*="border-radius:50%"]');
-                    if (dot) dot.remove();
-                });
-                const mainDot = document.querySelector('#notifBtn .notification-dot');
-                if (mainDot) mainDot.style.display = 'none';
-            });
-        }
     });
 </script>
 </body>
