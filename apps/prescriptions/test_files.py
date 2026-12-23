@@ -12,6 +12,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 from pypdf import PdfWriter
+from pypdf.actions import JavaScript
 
 from apps.test_support import Stage1DataMixin
 from .models import File
@@ -25,7 +26,9 @@ def pdf_upload(name="report.pdf", active=False):
     writer = PdfWriter()
     writer.add_blank_page(width=100, height=100)
     if active:
-        writer.add_js("app.alert('test');")
+        writer.add_open_action(
+            JavaScript("app.alert('test');")
+        )
     writer.write(output)
     return SimpleUploadedFile(name, output.getvalue(), content_type="text/html")
 

@@ -43,23 +43,93 @@ class AuthenticationTests(Stage1DataMixin, TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertNotIn('_auth_user_id', self.client.session)
 
-    def test_account_rate_limit_applies_across_ips_and_expires(self):
-        for index in range(5):
-            response = self.client.post('/login/', {'email': self.committee.email, 'password': 'bad'}, REMOTE_ADDR=f'127.0.0.{index+1}')
+    def test_identifier_rate_limit_is_scoped_to_client_ip_and_expires(self):
+        remote = "127.0.0.10"
+
+        for _ in range(5):
+            response = self.client.post(
+                "/login/",
+                {
+                    "email": self.committee.email,
+                    "password": "bad",
+                },
+                REMOTE_ADDR=remote,
+            )
             self.assertEqual(response.status_code, 200)
-        blocked = self.client.post('/login/', {'email': self.committee.email, 'password': 'Valid-Stage1-Pass!42'})
+
+        blocked = self.client.post(
+            "/login/",
+            {
+                "email": self.committee.email,
+                "password": "Valid-Stage1-Pass!42",
+            },
+            REMOTE_ADDR=remote,
+        )
         self.assertEqual(blocked.status_code, 429)
-        self.assertIn('Retry-After', blocked)
-        self.assertNotIn('_auth_user_id', self.client.session)
-        LoginThrottle.objects.update(started_at=timezone.now()-timedelta(minutes=16))
-        self.assertEqual(self.client.post('/login/', {'email': self.committee.email, 'password': 'Valid-Stage1-Pass!42'}).status_code, 302)
+        self.assertIn("Retry-After", blocked)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        # Ошибки с чужого IP не должны глобально блокировать учётную запись.
+        other_client = Client()
+        allowed = other_client.post(
+            "/login/",
+            {
+                "email": self.committee.email,
+                "password": "Valid-Stage1-Pass!42",
+            },
+            REMOTE_ADDR="127.0.0.11",
+        )
+        self.assertEqual(allowed.status_code, 302)
+
+        LoginThrottle.objects.update(
+            started_at=timezone.now() - timedelta(minutes=16),
+        )
+        recovered = self.client.post(
+            "/login/",
+            {
+                "email": self.committee.email,
+                "password": "Valid-Stage1-Pass!42",
+            },
+            REMOTE_ADDR=remote,
+        )
+        self.assertEqual(recovered.status_code, 302)
 
     def test_ip_rate_limit_applies_to_different_account_names(self):
         from .throttling import IP_LIMIT
+
         for index in range(IP_LIMIT):
-            self.assertEqual(self.client.post('/login/', {'email': f'unknown{index}@example.test', 'password': 'bad'}).status_code, 200)
-        self.assertEqual(self.client.post('/login/', {'email': 'next@example.test', 'password': 'bad'}).status_code, 429)
-        self.assertEqual(LoginThrottle.objects.count(), 1)
+            response = self.client.post(
+                "/login/",
+                {
+                    "email": f"unknown{index}@example.test",
+                    "password": "bad",
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+
+        # Один общий IP-счётчик и по одному identifier/IP-счётчику
+        # для каждой принятой попытки.
+        expected_rows = IP_LIMIT + 1
+        self.assertEqual(
+            LoginThrottle.objects.count(),
+            expected_rows,
+        )
+
+        blocked = self.client.post(
+            "/login/",
+            {
+                "email": "next@example.test",
+                "password": "bad",
+            },
+        )
+        self.assertEqual(blocked.status_code, 429)
+
+        # При исчерпанном IP-бюджете новый identifier/IP-счётчик
+        # больше не создаётся.
+        self.assertEqual(
+            LoginThrottle.objects.count(),
+            expected_rows,
+        )
 
     def test_logout_requires_post_and_csrf(self):
         self.client.force_login(self.committee)
