@@ -65,13 +65,66 @@ class LoginThrottleTests(Stage1DataMixin, TestCase):
         self.assertIsNotNone(reserve_login_attempt(request, "unknown@example.invalid"))
         self.assertIsNone(reserve_login_attempt(request, "another@example.invalid"))
 
-    def test_random_email_flood_creates_only_one_ip_counter(self):
+    def test_random_email_flood_is_bounded_by_ip_limit(self):
         request = self.request()
         for index in range(IP_LIMIT + 20):
-            attempt = reserve_login_attempt(request, f"random{index}@example.invalid")
+            attempt = reserve_login_attempt(
+                request,
+                f"random{index}@example.invalid",
+            )
             self.assertEqual(attempt is not None, index < IP_LIMIT)
-        self.assertEqual(LoginThrottle.objects.count(), 1)
-        self.assertEqual(LoginThrottle.objects.get().attempts, IP_LIMIT)
+
+        # One shared IP row plus at most IP_LIMIT identifier/IP rows.
+        self.assertEqual(LoginThrottle.objects.count(), IP_LIMIT + 1)
+        ip_key = login_keys(request, "irrelevant@example.invalid")[1][0]
+        self.assertEqual(
+            LoginThrottle.objects.get(pk=ip_key).attempts,
+            IP_LIMIT,
+        )
+
+    def test_known_and_unknown_identifiers_have_same_rate_limit_shape(self):
+        for email in (
+            self.committee.email,
+            "definitely-unknown@example.invalid",
+        ):
+            LoginThrottle.objects.all().delete()
+            request = self.request("192.0.2.51")
+
+            for _ in range(ACCOUNT_LIMIT):
+                self.assertIsNotNone(
+                    reserve_login_attempt(request, email)
+                )
+
+            self.assertIsNone(
+                reserve_login_attempt(request, email)
+            )
+            self.assertEqual(LoginThrottle.objects.count(), 2)
+
+    def test_attack_from_another_ip_cannot_globally_lock_account(self):
+        attacker = self.request("192.0.2.61")
+
+        for _ in range(ACCOUNT_LIMIT):
+            self.assertIsNotNone(
+                reserve_login_attempt(attacker, self.committee.email)
+            )
+
+        self.assertIsNone(
+            reserve_login_attempt(attacker, self.committee.email)
+        )
+
+        response = self.client.post(
+            "/login/",
+            {
+                "email": self.committee.email,
+                "password": "Valid-Stage1-Pass!42",
+            },
+            REMOTE_ADDR="192.0.2.62",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            self.client.session["_auth_user_id"],
+            str(self.committee.pk),
+        )
 
     def test_expired_counters_pruned_on_login_and_idle_cleanup_command(self):
         now = timezone.now()
@@ -148,16 +201,32 @@ class LoginThrottleConcurrencyTests(TransactionTestCase):
     def reserve(self, index):
         close_old_connections()
         try:
-            request = RequestFactory().post("/login/", REMOTE_ADDR=f"192.0.2.{index + 1}")
+            request = RequestFactory().post(
+                "/login/",
+                REMOTE_ADDR="192.0.2.200",
+            )
             return reserve_login_attempt(request, self.email)
         finally:
             close_old_connections()
 
-    def test_parallel_workers_cannot_overrun_account_budget(self):
+    def test_parallel_workers_cannot_overrun_identifier_ip_budget(self):
         with ThreadPoolExecutor(max_workers=8) as workers:
             attempts = list(workers.map(self.reserve, range(12)))
-        self.assertEqual(sum(attempt is not None for attempt in attempts), ACCOUNT_LIMIT)
-        self.assertEqual(max(LoginThrottle.objects.values_list("attempts", flat=True)), ACCOUNT_LIMIT)
+
+        self.assertEqual(
+            sum(attempt is not None for attempt in attempts),
+            ACCOUNT_LIMIT,
+        )
+
+        request = RequestFactory().post(
+            "/login/",
+            REMOTE_ADDR="192.0.2.200",
+        )
+        identifier_key = login_keys(request, self.email)[0][0]
+        self.assertEqual(
+            LoginThrottle.objects.get(pk=identifier_key).attempts,
+            ACCOUNT_LIMIT,
+        )
 
     def test_cleanup_skips_counters_locked_by_another_worker(self):
         from django.db import transaction

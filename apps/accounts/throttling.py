@@ -8,13 +8,16 @@ from django.db.models import F
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
-from .models import LoginThrottle, User
+from .models import LoginThrottle
 
 
 WINDOW = timedelta(minutes=15)
+# The strict limit applies to one identifier from one client address. This
+# prevents a remote attacker from globally locking another user's account.
 ACCOUNT_LIMIT = 5
 # A shared NAT is a flood signal, not an account lockout boundary. Successful
-# password checks refund their reservation; the per-account limit stays strict.
+# password checks refund their reservation; the per-identifier/IP limit stays
+# strict.
 IP_LIMIT = 300
 CLEANUP_BATCH_SIZE = 500
 
@@ -30,16 +33,47 @@ class LoginAttempt:
     counters: tuple[CounterReservation, ...]
 
 
-def login_keys(request, email):
+def _client_ip(request):
+    """Return a normalized client address, trusting proxy headers only locally."""
     remote = request.META.get("REMOTE_ADDR", "")
     if remote in getattr(settings, "TRUSTED_PROXY_IPS", []):
         remote = request.META.get("HTTP_X_REAL_IP", remote)
     try:
-        remote = str(ip_address(remote))
+        return str(ip_address(remote))
     except ValueError:
-        remote = "unknown"
-    return [(salted_hmac("login-account", email.casefold(), algorithm="sha256").hexdigest(), ACCOUNT_LIMIT),
-            (salted_hmac("login-ip", remote, algorithm="sha256").hexdigest(), IP_LIMIT)]
+        return "unknown"
+
+
+def login_keys(request, email):
+    """
+    Return the identifier/IP and IP-only throttle keys.
+
+    Known and unknown identifiers deliberately follow the same code path. The
+    strict five-attempt budget is scoped to the identifier *and* client IP, so
+    failures from an attacker's address cannot globally lock the real user.
+
+    Random identifier floods are bounded by IP_LIMIT: once the IP-only counter
+    reaches that limit, no additional identifier rows are created in the
+    current window.
+    """
+    remote = _client_ip(request)
+    normalized_email = (email or "").strip().casefold()
+
+    identifier_ip_key = salted_hmac(
+        "login-identifier-ip",
+        f"{normalized_email}\0{remote}",
+        algorithm="sha256",
+    ).hexdigest()
+    ip_key = salted_hmac(
+        "login-ip",
+        remote,
+        algorithm="sha256",
+    ).hexdigest()
+
+    return [
+        (identifier_ip_key, ACCOUNT_LIMIT),
+        (ip_key, IP_LIMIT),
+    ]
 
 
 def cleanup_expired_counters(*, now=None, batch_size=CLEANUP_BATCH_SIZE):
@@ -48,44 +82,67 @@ def cleanup_expired_counters(*, now=None, batch_size=CLEANUP_BATCH_SIZE):
         raise ValueError("batch_size must be positive")
     cutoff = (now or timezone.now()) - WINDOW
     with transaction.atomic():
-        keys = list(LoginThrottle.objects.select_for_update(skip_locked=True)
-                    .filter(started_at__lte=cutoff).order_by("started_at", "key")
-                    .values_list("key", flat=True)[:batch_size])
+        keys = list(
+            LoginThrottle.objects.select_for_update(skip_locked=True)
+            .filter(started_at__lte=cutoff)
+            .order_by("started_at", "key")
+            .values_list("key", flat=True)[:batch_size]
+        )
         deleted, _ = LoginThrottle.objects.filter(key__in=keys).delete()
     return deleted
 
 
 def reserve_login_attempt(request, email):
-    """Reserve failure/in-flight budget atomically before expensive hashing.
+    """
+    Atomically reserve failure/in-flight budget before password hashing.
 
-    Unknown emails share only their IP counter, so random identifiers cannot
-    create unbounded account rows. All rows expire after WINDOW; every request
-    prunes a bounded batch, and a scheduled command handles idle periods.
+    The IP row is always locked first to keep lock ordering deterministic. The
+    identifier/IP row is created for both existing and non-existing accounts,
+    eliminating the previous account-existence side channel.
+
+    All rows expire after WINDOW; every request prunes a bounded batch, and a
+    scheduled command handles idle periods.
     """
     now = timezone.now()
     cleanup_expired_counters(now=now)
-    account, ip = login_keys(request, email)
+
+    identifier_ip, ip = login_keys(request, email)
+
     with transaction.atomic():
         locked = []
-        # Always lock IP before account, including when releasing a reservation.
-        for key, limit in (ip, account):
-            if key == account[0] and not User.objects.filter(email__iexact=email).exists():
-                continue
+
+        # Always lock the IP row before the identifier/IP row. If the IP budget
+        # is already exhausted, return before creating another identifier row.
+        for key, limit in (ip, identifier_ip):
             row, _ = LoginThrottle.objects.select_for_update().get_or_create(
-                key=key, defaults={"started_at": now})
+                key=key,
+                defaults={"started_at": now},
+            )
+
             if row.started_at <= now - WINDOW:
-                row.attempts, row.started_at = 0, now
+                row.attempts = 0
+                row.started_at = now
+
             if row.attempts >= limit:
                 return None
+
             locked.append(row)
+
         for row in locked:
             row.attempts += 1
             row.save(update_fields=["attempts", "started_at"])
-        return LoginAttempt(tuple(CounterReservation(row.key, row.started_at) for row in locked))
+
+        return LoginAttempt(
+            tuple(
+                CounterReservation(row.key, row.started_at)
+                for row in locked
+            )
+        )
 
 
 def release_login_attempt(attempt):
-    """Refund only this successful password check, never other attempts.
+    """
+    Refund only this successful password check, never other attempts.
 
     The window comparison prevents a slow authentication result from changing
     a counter which has already expired and been recreated by another worker.
@@ -94,5 +151,7 @@ def release_login_attempt(attempt):
     with transaction.atomic():
         for counter in attempt.counters:
             LoginThrottle.objects.filter(
-                key=counter.key, started_at=counter.started_at, attempts__gt=0,
+                key=counter.key,
+                started_at=counter.started_at,
+                attempts__gt=0,
             ).update(attempts=F("attempts") - 1)

@@ -1,27 +1,148 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Завершение предписания №{{ order.number }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .complete-page {
+        max-width: 680px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+    }
+    .complete-card {
+        background: #ffffff;
+        border-radius: 20px;
+        box-shadow: 0 4px 20px rgba(15, 59, 92, 0.08);
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+    }
+    .complete-card-header {
+        background: linear-gradient(135deg, #0f3b5c 0%, #1e5a85 100%);
+        color: #ffffff;
+        padding: 1.5rem 2rem;
+    }
+    .complete-card-header h1 {
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin: 0;
+    }
+    .complete-card-header p {
+        margin: 0.35rem 0 0;
+        font-size: 0.9rem;
+        opacity: 0.85;
+    }
+    .complete-card-body {
+        padding: 2rem;
+    }
+    .complete-card-body .form-label {
+        display: block;
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 0.6rem;
+        font-size: 0.95rem;
+    }
+    .file-input-wrapper {
+        border: 2px dashed #cbd5e1;
+        border-radius: 14px;
+        padding: 1.25rem;
+        background: #f8fafc;
+        transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .file-input-wrapper:hover {
+        border-color: #0f3b5c;
+        background: #f1f7fb;
+    }
+    .file-input-wrapper input[type="file"] {
+        width: 100%;
+        font-size: 0.95rem;
+        color: #334155;
+    }
+    .file-hint {
+        display: block;
+        margin-top: 0.6rem;
+        font-size: 0.85rem;
+        color: #64748b;
+    }
+    .complete-actions {
+        display: flex;
+        gap: 0.75rem;
+        margin-top: 1.75rem;
+        flex-wrap: wrap;
+    }
+    .btn-complete {
+        padding: 0.7rem 2rem;
+        background: #0f3b5c;
+        color: #ffffff;
+        border: none;
+        border-radius: 40px;
+        font-weight: 600;
+        font-size: 0.95rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        transition: background 0.2s ease, transform 0.1s ease;
+    }
+    .btn-complete:hover {
+        background: #0b2d47;
+        color: #ffffff;
+    }
+    .btn-cancel {
+        padding: 0.7rem 2rem;
+        background: transparent;
+        color: #0f3b5c;
+        border: 2px solid #0f3b5c;
+        border-radius: 40px;
+        font-weight: 600;
+        font-size: 0.95rem;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        transition: background 0.2s ease, color 0.2s ease;
+    }
+    .btn-cancel:hover {
+        background: #0f3b5c;
+        color: #ffffff;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-    <div class="card shadow-sm">
-        <div class="card-header bg-success text-white">
-            <h4 class="mb-0">Завершение предписания №{{ order.number }}</h4>
+<div class="complete-page">
+    <div class="complete-card">
+        <div class="complete-card-header">
+            <h1>Завершение предписания №{{ order.number }}</h1>
+            <p>Для завершения предписания загрузите отчёт о выполнении.</p>
         </div>
-        <div class="card-body">
-            <p class="text-muted">Для завершения предписания загрузите отчёт о выполнении.</p>
+        <div class="complete-card-body">
             <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
+
                 <div class="mb-3">
-                    <label for="report" class="form-label fw-bold">Отчёт (один файл)</label>
-                    <input type="file" class="form-control" id="report" name="report" 
-                           accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" required>
-                    <small class="text-muted">Допустимые форматы: PDF, Word, Excel, JPG, PNG. Максимальный размер – 10 МБ.</small>
+                    <label for="report" class="form-label">Отчёт (один файл)</label>
+                    <div class="file-input-wrapper">
+                        <input type="file"
+                               id="report"
+                               name="report"
+                               accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                               required>
+                    </div>
+                    <small class="file-hint">
+                        Допустимые форматы: PDF, Word, Excel, JPG, PNG. Максимальный размер — 10 МБ.
+                    </small>
                 </div>
-                <button type="submit" class="btn btn-success">
-                    <i class="bi bi-check-circle"></i> Подтвердить выполнение
-                </button>
-                <a href="{% url 'prescriptions:order_list' %}" class="btn btn-secondary">
-                    <i class="bi bi-x-circle"></i> Отмена
-                </a>
+
+                <div class="complete-actions">
+                    <button type="submit" class="btn-complete">
+                        ✅ Подтвердить выполнение
+                    </button>
+                    <a href="{% url 'prescriptions:order_detail' order.id %}" class="btn-cancel">
+                        Отмена
+                    </a>
+                </div>
             </form>
         </div>
     </div>

@@ -1,0 +1,359 @@
+{% extends "base.html" %}
+
+{% block title %}Настройки | Реестр предписаний{% endblock %}
+
+{% block extra_css %}
+<style>
+    .settings-layout {
+        display: flex;
+        gap: 2rem;
+        max-width: 1100px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        align-items: flex-start;
+    }
+
+    .settings-sidebar,
+    .settings-main {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+        box-shadow: 0 4px 20px rgba(15, 59, 92, 0.08);
+    }
+
+    .settings-sidebar {
+        width: 260px;
+        flex-shrink: 0;
+        padding: 1.5rem;
+        text-align: center;
+    }
+
+    .settings-main {
+        flex: 1;
+        padding: 2rem;
+    }
+
+    .settings-avatar {
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        margin: 0 auto 0.75rem;
+        background: #dbeafe;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        color: #1d4ed8;
+        font-size: 1.8rem;
+        font-weight: 700;
+    }
+
+    .settings-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .settings-sidebar h2 {
+        margin: 0.25rem 0 0.15rem;
+        font-size: 1.05rem;
+    }
+
+    .settings-sidebar .email {
+        color: #64748b;
+        font-size: 0.85rem;
+        word-break: break-all;
+    }
+
+    .settings-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        margin-top: 1.25rem;
+        text-align: left;
+    }
+
+    .settings-nav a {
+        padding: 0.6rem 0.9rem;
+        border-radius: 12px;
+        color: #1e293b;
+        text-decoration: none;
+        font-size: 0.95rem;
+    }
+
+    .settings-nav a:hover {
+        background: #f1f5f9;
+    }
+
+    .settings-nav a.active {
+        background: #fef9c3;
+        color: #854d0e;
+        font-weight: 600;
+    }
+
+    .settings-main h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.5rem;
+    }
+
+    .settings-intro {
+        margin: 0 0 1.25rem;
+        color: #64748b;
+        font-size: 0.95rem;
+    }
+
+    .settings-notice {
+        margin-bottom: 1.5rem;
+        padding: 0.9rem 1rem;
+        border: 1px solid #bfdbfe;
+        border-radius: 12px;
+        background: #eff6ff;
+        color: #1e3a8a;
+        font-size: 0.9rem;
+    }
+
+    .settings-tabs {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .settings-tab {
+        padding: 0.6rem 1rem;
+        border: none;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: #64748b;
+        cursor: pointer;
+        font-size: 0.95rem;
+        font-weight: 600;
+    }
+
+    .settings-tab.active {
+        border-bottom-color: #0f3b5c;
+        color: #0f3b5c;
+    }
+
+    .tab-panel {
+        display: none;
+    }
+
+    .tab-panel.active {
+        display: block;
+    }
+
+    .setting-row {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.9rem 0;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .setting-row:last-child {
+        border-bottom: none;
+    }
+
+    .setting-info strong {
+        display: block;
+        margin-bottom: 0.15rem;
+        color: #1e293b;
+        font-size: 0.95rem;
+    }
+
+    .setting-info span {
+        color: #64748b;
+        font-size: 0.85rem;
+    }
+
+    .info-badge {
+        display: inline-block;
+        flex-shrink: 0;
+        padding: 0.25rem 0.65rem;
+        border-radius: 20px;
+        background: #fef9c3;
+        color: #854d0e;
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+
+    .info-badge.active {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    @media (max-width: 800px) {
+        .settings-layout {
+            flex-direction: column;
+        }
+
+        .settings-sidebar {
+            width: 100%;
+            box-sizing: border-box;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="settings-layout">
+    <aside class="settings-sidebar">
+        <div class="settings-avatar">
+            {% if user.avatar %}
+                <img src="{% url 'accounts:avatar' %}" alt="Аватар пользователя">
+            {% else %}
+                {{ user.first_name|first|default:"А" }}{{ user.last_name|first|default:"П" }}
+            {% endif %}
+        </div>
+
+        <h2>{{ user.get_full_name|default:user.email }}</h2>
+        <div class="email">{{ user.email }}</div>
+
+        <nav class="settings-nav">
+            <a href="{% url 'accounts:profile' %}">👤 Профиль</a>
+            <a href="{% url 'accounts:settings' %}" class="active">⚙️ Настройки</a>
+            <a href="{% url 'committee_dashboard' %}">📊 На дашборд</a>
+            {% if user.is_superuser or can_manage_system %}
+                <a href="{% url 'admin_panel:admin_panel' %}">🛠 Управление</a>
+            {% endif %}
+        </nav>
+    </aside>
+
+    <main class="settings-main">
+        <h1>Настройки</h1>
+        <p class="settings-intro">
+            Состояние пользовательских и системных параметров.
+        </p>
+
+        <div class="settings-notice">
+            Параметры, для которых серверное сохранение ещё не реализовано,
+            помечены «В разработке». Эта страница больше не имитирует
+            сохранение настроек только средствами браузера.
+        </div>
+
+        <div class="settings-tabs">
+            <button type="button" class="settings-tab active" data-tab="notifications">Уведомления</button>
+            <button type="button" class="settings-tab" data-tab="security">Безопасность</button>
+            <button type="button" class="settings-tab" data-tab="interface">Интерфейс</button>
+            <button type="button" class="settings-tab" data-tab="about">О системе</button>
+        </div>
+
+        <div class="tab-panel active" id="tab-notifications">
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>Предупреждения о сроках</strong>
+                    <span>Просроченные и истекающие в течение 10 рабочих дней предписания.</span>
+                </div>
+                <span class="info-badge active">Активно</span>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>Email-уведомления</strong>
+                    <span>Отправка писем о сроках и изменениях статусов.</span>
+                </div>
+                <span class="info-badge">В разработке</span>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>История прочтения уведомлений</strong>
+                    <span>Синхронизация состояния «прочитано» между устройствами.</span>
+                </div>
+                <span class="info-badge">В разработке</span>
+            </div>
+        </div>
+
+        <div class="tab-panel" id="tab-security">
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>Смена пароля</strong>
+                    <span>Самостоятельная смена пароля из профиля.</span>
+                </div>
+                <span class="info-badge">В разработке</span>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>Двухфакторная аутентификация</strong>
+                    <span>Дополнительная проверка при входе.</span>
+                </div>
+                <span class="info-badge">В разработке</span>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>Активные сессии</strong>
+                    <span>Просмотр и завершение других пользовательских сессий.</span>
+                </div>
+                <span class="info-badge">В разработке</span>
+            </div>
+        </div>
+
+        <div class="tab-panel" id="tab-interface">
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>Компактный режим таблиц</strong>
+                    <span>Персональная плотность отображения реестра.</span>
+                </div>
+                <span class="info-badge">В разработке</span>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>Автообновление дашборда</strong>
+                    <span>Периодическое обновление данных без перезагрузки страницы.</span>
+                </div>
+                <span class="info-badge">В разработке</span>
+            </div>
+        </div>
+
+        <div class="tab-panel" id="tab-about">
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>ИС «Реестр предписаний»</strong>
+                    <span>Система учёта предписаний надзорных органов.</span>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>Версия интерфейса</strong>
+                    <span>1.0</span>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <strong>Технологии</strong>
+                    <span>Django • PostgreSQL • JavaScript</span>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.querySelectorAll('.settings-tab').forEach(button => {
+        button.addEventListener('click', () => {
+            document.querySelectorAll('.settings-tab').forEach(item => {
+                item.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                panel.classList.remove('active');
+            });
+
+            button.classList.add('active');
+            const panel = document.getElementById(`tab-${button.dataset.tab}`);
+            if (panel) {
+                panel.classList.add('active');
+            }
+        });
+    });
+</script>
+{% endblock %}
