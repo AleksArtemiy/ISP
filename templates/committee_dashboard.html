@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Дашборд комитета | Реестр предписаний</title>
+    <title>Главная | Реестр предписаний</title>
     <link rel="stylesheet" href="{% static 'css/committee_dashboard.css' %}">
     <link rel="stylesheet" href="{% static 'css/prescriptions.css' %}">
 </head>
@@ -29,12 +29,57 @@
         </div>
         <div class="topbar-right">
             <div class="committee">Комитет образования</div>
-            <div class="notification">
-                <svg fill="none" viewBox="0 0 24 24" stroke-width="2">
-                    <path d="M15 17H5L7 14V10A5 5 0 0117 10V14L19 17H15Z"></path>
-                </svg>
-                <div class="notification-dot"></div>
+
+            <a href="{% url 'funding:funding_list' %}"
+               style="text-decoration:none; padding:0 12px; height:36px; background:#e0f2fe; border-radius:12px; display:flex; align-items:center; font-size:14px; color:#0369a1; margin-right:8px; white-space:nowrap;">
+                💰 Финансирование
+            </a>
+
+            <div class="notification-wrapper" id="notifBtn" style="position:relative; cursor:pointer;">
+                <div class="notification" style="position:relative; display:flex; align-items:center; justify-content:center;">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2" style="width:22px; height:22px;">
+                        <path d="M15 17H5L7 14V10A5 5 0 0117 10V14L19 17H15Z"></path>
+                    </svg>
+                    {% if notifications %}
+                    <div class="notification-dot" style="position:absolute; top:-2px; right:-2px; width:9px; height:9px; background:#ef4444; border-radius:50%; border:2px solid #fff;"></div>
+                    {% endif %}
+                </div>
+
+                <div class="notifications-dropdown" id="notifDropdown"
+                     style="display:none; position:absolute; right:0; top:46px; width:340px; max-height:420px; background:#fff; border-radius:16px; box-shadow:0 10px 30px rgba(15,59,92,0.15); border:1px solid #e2e8f0; z-index:1000; overflow:hidden;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border-bottom:1px solid #f1f5f9;">
+                        <strong style="font-size:15px; color:#0f172a;">Уведомления</strong>
+                        {% if notifications %}
+                        <a href="#" id="markAllRead" style="font-size:12px; color:#0f3b5c; text-decoration:none; font-weight:600;">Прочитать все</a>
+                        {% endif %}
+                    </div>
+
+                    <div style="max-height:340px; overflow-y:auto;">
+                        {% for notif in notifications %}
+                        <a href="{{ notif.url|default:'#' }}"
+                           class="notif-item {% if not notif.is_read %}unread{% endif %}"
+                           style="display:block; padding:12px 16px; text-decoration:none; border-bottom:1px solid #f8fafc; {% if not notif.is_read %}background:#f0f9ff;{% endif %}">
+                            <div style="display:flex; gap:10px; align-items:flex-start;">
+                                <div style="font-size:18px;">{{ notif.icon|default:"🔔" }}</div>
+                                <div style="flex:1;">
+                                    <div style="font-size:13.5px; font-weight:600; color:#1e293b;">{{ notif.title }}</div>
+                                    <div style="font-size:12.5px; color:#64748b; margin-top:2px;">{{ notif.message }}</div>
+                                    <div style="font-size:11px; color:#94a3b8; margin-top:4px;">{{ notif.created_at }}</div>
+                                </div>
+                                {% if not notif.is_read %}
+                                <span style="width:8px; height:8px; background:#3b82f6; border-radius:50%; margin-top:6px; flex-shrink:0;"></span>
+                                {% endif %}
+                            </div>
+                        </a>
+                        {% empty %}
+                        <div style="padding:32px 16px; text-align:center; color:#94a3b8; font-size:14px;">
+                            Нет новых уведомлений
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
             </div>
+
             <div class="divider"></div>
             <div class="profile" id="profileBtn">
                 <div class="avatar">АП</div>
@@ -46,9 +91,28 @@
                     <path d="M6 9L12 15L18 9"></path>
                 </svg>
                 <div class="profile-dropdown" id="dropdown">
-                    <button>Профиль</button>
-                    <button>Настройки</button>
-                    <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button type="submit">Выйти</button></form>
+                    <a href="{% url 'accounts:profile' %}"
+                       style="display:flex; align-items:center; width:100%; height:42px; padding:0 14px; box-sizing:border-box; text-decoration:none; color:#1e293b; font-size:14px; border-radius:10px; background:transparent;">
+                        👤 Профиль
+                    </a>
+                    <a href="{% url 'accounts:settings' %}"
+                       style="display:flex; align-items:center; width:100%; height:42px; padding:0 14px; box-sizing:border-box; text-decoration:none; color:#1e293b; font-size:14px; border-radius:10px; background:transparent;">
+                        ⚙️ Настройки
+                    </a>
+
+                    {% if user.is_superuser or can_manage_system %}
+                    <a href="{% url 'admin_panel:admin_panel' %}"
+                       style="display:flex; align-items:center; width:100%; height:42px; padding:0 14px; box-sizing:border-box; text-decoration:none; color:#854d0e; font-size:14px; font-weight:600; border-radius:10px; background:#fef9c3;">
+                        ⚙️ Управление
+                    </a>
+                    {% endif %}
+
+                    <form action="{% url 'logout' %}" method="post" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit" style="width:100%; height:42px; border:none; background:transparent; border-radius:10px; text-align:left; padding:0 14px; cursor:pointer; font-size:14px;">
+                            🚪 Выйти
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -101,6 +165,7 @@
                 <div class="stat-value">{{ completed_total }}</div>
                 <div class="stat-subtitle">{{ completion_percent }}% выполнено</div>
             </div>
+            {% if user.show_funding %}
             <div class="stat-card">
                 <div class="stat-icon purple-icon">
                     <svg fill="none" viewBox="0 0 24 24" stroke-width="2">
@@ -112,6 +177,7 @@
                 <div class="stat-value" style="font-size:34px;">{{ total_funding|floatformat:0 }} ₽</div>
                 <div class="stat-subtitle">Текущий год</div>
             </div>
+            {% endif %}
         </section>
 
         <!-- Карточки учреждений -->
@@ -173,6 +239,7 @@
                         </div>
                     </div>
                     <div class="school-divider"></div>
+                    {% if user.show_funding %}
                     <div class="finance">
                         <svg fill="none" viewBox="0 0 24 24" stroke-width="2">
                             <rect x="3" y="6" width="18" height="12" rx="2"></rect>
@@ -182,6 +249,7 @@
                             <strong>{{ inst.funding|floatformat:0 }} ₽</strong>
                         </div>
                     </div>
+                    {% endif %}
                 </div>
                 {% endfor %}
             </div>
@@ -191,7 +259,13 @@
         <section style="margin-top: 48px;">
             <div class="section-header">
                 <h2>Реестр предписаний</h2>
-                <span>Всего: {{ prescriptions|length }}</span>
+                <div style="display:flex; align-items:center; gap:1rem;">
+                    <span>Всего: {{ prescriptions|length }}</span>
+                    <a href="{% url 'prescriptions:order_create' %}"
+                       style="text-decoration:none; padding:0.55rem 1.3rem; background:#0f3b5c; color:#fff; border-radius:40px; font-size:0.9rem; font-weight:600;">
+                        ➕ Создать предписание
+                    </a>
+                </div>
             </div>
             <div class="table-wrapper">
                 <div class="table-header">
@@ -265,8 +339,7 @@
 <script src="{% static 'js/committee_dashboard.js' %}"></script>
 <script src="{% static 'js/prescriptions.js' %}"></script>
 <script>
-    // Обработка выхода
-    // Переход по карточке учреждения (для комитета – на страницу учреждения)
+    // Переход по карточке учреждения
     document.querySelectorAll('.school-card').forEach(card => {
         card.addEventListener('click', (e) => {
             if (e.target.closest('.finance') || e.target.closest('.school-tag')) return;
@@ -274,17 +347,16 @@
             window.location.href = `/institution/${instId}/`;
         });  
     });
-    // Глобальный поиск по таблице и карточкам (простейший вариант)
+
+    // Глобальный поиск
     const globalSearch = document.getElementById('globalSearch');
     if (globalSearch) {
         globalSearch.addEventListener('input', function() {
             const term = this.value.toLowerCase();
-            // Фильтрация карточек
             document.querySelectorAll('.school-card').forEach(card => {
                 const title = card.querySelector('.school-title').innerText.toLowerCase();
                 card.style.display = title.includes(term) ? '' : 'none';
             });
-            // Фильтрация строк таблицы
             document.querySelectorAll('.table-row:not(.expanded-content)').forEach(row => {
                 const text = row.innerText.toLowerCase();
                 row.style.display = text.includes(term) ? '' : 'none';
@@ -314,7 +386,6 @@
             if (statusFilter && statusClass !== statusFilter) show = false;
             if (authorityFilter && authority !== authorityFilter) show = false;
             row.style.display = show ? '' : 'none';
-            // также скрываем соответствующий раскрытый блок
             const contentId = row.getAttribute('data-id');
             const content = document.getElementById(`content-${contentId}`);
             if (content && !show) content.style.display = 'none';
@@ -326,25 +397,63 @@
     document.getElementById('filterStatus')?.addEventListener('change', filterTable);
     document.getElementById('filterAuthority')?.addEventListener('change', filterTable);
 
-    // ========== РАСКРЫТИЕ СТРОК ПРЕДПИСАНИЙ ==========
-document.querySelectorAll('.table-row').forEach(row => {
-    const expandBtn = row.querySelector('.expand-btn');
-    const id = row.getAttribute('data-id');
-    const content = document.getElementById(`content-${id}`);
-    if (!content) return;
+    // Раскрытие строк предписаний
+    document.querySelectorAll('.table-row').forEach(row => {
+        const expandBtn = row.querySelector('.expand-btn');
+        const id = row.getAttribute('data-id');
+        const content = document.getElementById(`content-${id}`);
+        if (!content) return;
 
-    const toggleRow = (e) => {
-        // Не реагируем, если клик по ссылке предписания или кнопке редактирования
-        if (e.target.closest('.prescription-link') || e.target.closest('.edit-btn')) return;
-        row.classList.toggle('active');
-        content.classList.toggle('active');
-    };
+        const toggleRow = (e) => {
+            if (e.target.closest('.prescription-link') || e.target.closest('.edit-btn')) return;
+            row.classList.toggle('active');
+            content.classList.toggle('active');
+        };
 
-    // Вешаем клик на всю строку
-    row.addEventListener('click', toggleRow);
-    // Чтобы кнопка-стрелка тоже работала (если кликнуть именно по ней)
-    if (expandBtn) expandBtn.addEventListener('click', toggleRow);
-});
+        row.addEventListener('click', toggleRow);
+        if (expandBtn) expandBtn.addEventListener('click', toggleRow);
+    });
+
+    // Уведомления
+    document.addEventListener('DOMContentLoaded', function() {
+        const notifBtn = document.getElementById('notifBtn');
+        const notifDropdown = document.getElementById('notifDropdown');
+
+        if (notifBtn && notifDropdown) {
+            notifBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const isOpen = notifDropdown.style.display === 'block';
+                notifDropdown.style.display = isOpen ? 'none' : 'block';
+            });
+
+            document.addEventListener('click', function(e) {
+                if (!notifBtn.contains(e.target)) {
+                    notifDropdown.style.display = 'none';
+                }
+            });
+        }
+
+        const markAll = document.getElementById('markAllRead');
+        if (markAll) {
+            markAll.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.querySelectorAll('.notif-item.unread').forEach(item => {
+                    item.classList.remove('unread');
+                    item.style.background = 'transparent';
+                    const dot = item.querySelector('span[style*="border-radius:50%"]');
+                    if (dot) dot.remove();
+                });
+                const mainDot = document.querySelector('#notifBtn .notification-dot');
+                if (mainDot) mainDot.style.display = 'none';
+            });
+        }
+    });
 </script>
+
+{% if user.is_authenticated and user.auto_refresh_dashboard %}
+<script>
+    setTimeout(function() { window.location.reload(); }, 300000);
+</script>
+{% endif %}
 </body>
 </html>

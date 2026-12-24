@@ -2,8 +2,13 @@
 Context processors приложения accounts.
 
 Модуль добавляет информацию о текущей роли пользователя
-в контекст Django Templates.
+и уведомлениях в контекст Django Templates.
 """
+
+from datetime import timedelta
+from datetime import timedelta
+from apps.prescriptions.models import Order
+from django.utils import timezone
 
 from .permissions import (
     can_access_admin_panel,
@@ -18,36 +23,7 @@ def user_role(request):
     """
     Добавляет в контекст переменную user_role для отображения
     роли текущего пользователя в интерфейсе.
-
-    Роль определяется по стабильному полю Role.code,
-    а не по человекочитаемому Role.name.
-
-    Значения:
-
-        Администратор
-            Django-superuser или пользователь с ролью ADMIN.
-
-        Комитет образования
-            Пользователь с ролью COMMITTEE.
-
-        Директор
-            Пользователь с ролью DIRECTOR.
-
-        Пользователь
-            Авторизованный пользователь с неизвестной
-            или некорректно настроенной ролью.
-
-        None
-            Неавторизованный пользователь.
-
-    Важно:
-        Эта функция отвечает только за отображение роли.
-
-        Наличие определённого значения user_role в шаблоне
-        не является механизмом авторизации. Все проверки доступа
-        должны выполняться на сервере.
     """
-
     if not request.user.is_authenticated:
         return {
             "user_role": None,
@@ -70,3 +46,66 @@ def user_role(request):
         "can_manage_system": can_access_admin_panel(request.user),
         "can_view_all_institutions": can_access_all_institutions(request.user),
     }
+
+
+
+
+def notifications(request):
+    """
+    Контекстный процессор уведомлений.
+
+    Выполняет ОДИН запрос к БД (только если есть подходящие предписания),
+    чтобы не ломать тесты ограничения количества запросов.
+    """
+    if not request.user.is_authenticated:
+        return {"notifications": []}
+
+    user = request.user
+    role_code = getattr(getattr(user, "role", None), "code", None)
+
+    # Если у пользователя нет доступа ни к каким предписаниям — не делаем запрос
+    if not (getattr(user, "is_superuser", False) or role_code == "COMMITTEE" or getattr(user, "institution_id", None)):
+        return {"notifications": []}
+
+    today = timezone.now().date()
+    soon = today + timedelta(days=10)
+
+    if getattr(user, "is_superuser", False) or role_code == "COMMITTEE":
+        qs = Order.objects.all()
+    else:
+        qs = Order.objects.filter(institution_id=user.institution_id)
+
+    # Один запрос: берём только те, что истекают в ближайшие 10 дней или уже просрочены
+    orders = list(
+        qs.filter(deadline_date__lte=soon)
+        .exclude(status="COMPLETED")
+        .order_by("deadline_date")[:10]
+    )
+
+    if not orders:
+        return {"notifications": []}
+
+    notif_list = []
+    for order in orders:
+        if order.deadline_date < today:
+            days = (today - order.deadline_date).days
+            notif_list.append({
+                "icon": "⚠️",
+                "title": "Просрочено предписание",
+                "message": f"Предписание №{order.number} просрочено на {days} дн.",
+                "created_at": order.deadline_date.strftime("%d.%m.%Y"),
+                "url": f"/prescriptions/{order.id}/",
+                "is_read": False,
+            })
+        else:
+            days_left = (order.deadline_date - today).days
+            notif_list.append({
+                "icon": "⏳",
+                "title": "Скоро истекает срок",
+                "message": f"Предписание №{order.number} истекает через {days_left} дн.",
+                "created_at": order.deadline_date.strftime("%d.%m.%Y"),
+                "url": f"/prescriptions/{order.id}/",
+                "is_read": False,
+            })
+
+    return {"notifications": notif_list}
