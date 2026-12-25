@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Новая заявка | Финансирование{% endblock %}
+
+{% block content %}
+<div class="page" style="max-width: 600px; margin: 2rem auto; padding: 0 1rem;">
+    <h1>Новая заявка на финансирование</h1>
+
+    <form method="post" style="background:#fff; border-radius:20px; padding:2rem; box-shadow:0 4px 20px rgba(15,59,92,0.08); border:1px solid #e2e8f0;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <div style="margin-bottom:1rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.4rem;">Учреждение</label>
+            <select name="institution" required style="width:100%; padding:0.6rem; border:1px solid #cbd5e1; border-radius:12px;">
+                {% for inst in institutions %}
+                <option value="{{ inst.id }}" {% if inst.id|stringformat:"s" == selected_institution %}selected{% endif %}>
+                    {{ inst.short_name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="margin-bottom:1rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.4rem;">Сумма, ₽</label>
+            <input type="number" name="amount" min="0.01" step="0.01" required
+                   style="width:100%; padding:0.6rem; border:1px solid #cbd5e1; border-radius:12px;">
+        </div>
+
+        <div style="margin-bottom:1.5rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.4rem;">Назначение</label>
+            <textarea name="purpose" rows="3"
+                      style="width:100%; padding:0.6rem; border:1px solid #cbd5e1; border-radius:12px;"></textarea>
+        </div>
+
+        <div style="display:flex; gap:0.75rem;">
+            <button type="submit" style="padding:0.6rem 1.6rem; background:#0f3b5c; color:#fff; border:none; border-radius:40px; font-weight:600; cursor:pointer;">
+                Отправить заявку
+            </button>
+            <a href="{% if next %}{{ next }}{% else %}{% url 'funding:funding_list' %}{% endif %}"
+               style="padding:0.6rem 1.6rem; border:1px solid #0f3b5c; color:#0f3b5c; border-radius:40px; text-decoration:none; font-weight:600;">
+                Отмена
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

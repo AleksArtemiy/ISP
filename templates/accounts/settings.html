@@ -67,9 +67,7 @@
         font-size: 0.95rem;
         transition: background 0.2s;
     }
-    .settings-nav a:hover {
-        background: #f1f5f9;
-    }
+    .settings-nav a:hover { background: #f1f5f9; }
     .settings-nav a.active {
         background: #fef9c3;
         color: #854d0e;
@@ -106,19 +104,13 @@
         border-bottom: 2px solid transparent;
         transition: color 0.2s, border-color 0.2s;
     }
-    .settings-tab:hover {
-        color: #0f3b5c;
-    }
+    .settings-tab:hover { color: #0f3b5c; }
     .settings-tab.active {
         color: #0f3b5c;
         border-bottom-color: #0f3b5c;
     }
-    .tab-panel {
-        display: none;
-    }
-    .tab-panel.active {
-        display: block;
-    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
     .setting-row {
         display: flex;
         justify-content: space-between;
@@ -127,9 +119,7 @@
         border-bottom: 1px solid #f1f5f9;
         gap: 1rem;
     }
-    .setting-row:last-child {
-        border-bottom: none;
-    }
+    .setting-row:last-child { border-bottom: none; }
     .setting-row .setting-info strong {
         display: block;
         font-size: 0.95rem;
@@ -145,11 +135,7 @@
         height: 26px;
         flex-shrink: 0;
     }
-    .switch input {
-        opacity: 0;
-        width: 0;
-        height: 0;
-    }
+    .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
         position: absolute;
         cursor: pointer;
@@ -169,12 +155,8 @@
         transition: .3s;
         border-radius: 50%;
     }
-    .switch input:checked + .slider {
-        background-color: #0f3b5c;
-    }
-    .switch input:checked + .slider:before {
-        transform: translateX(20px);
-    }
+    .switch input:checked + .slider { background-color: #0f3b5c; }
+    .switch input:checked + .slider:before { transform: translateX(20px); }
     .btn-save {
         padding: 0.7rem 2rem;
         background: #0f3b5c;
@@ -186,9 +168,7 @@
         font-size: 0.95rem;
         margin-top: 1.25rem;
     }
-    .btn-save:hover {
-        background: #0b2d47;
-    }
+    .btn-save:hover { background: #0b2d47; }
     .btn-outline {
         padding: 0.7rem 1.6rem;
         border-radius: 40px;
@@ -198,6 +178,8 @@
         font-weight: 600;
         font-size: 0.95rem;
         display: inline-block;
+        background: transparent;
+        cursor: pointer;
     }
     .info-badge {
         display: inline-block;
@@ -208,9 +190,7 @@
         background: #dcfce7;
         color: #166534;
     }
-    .form-row {
-        margin-bottom: 1rem;
-    }
+    .form-row { margin-bottom: 1rem; }
     .form-row label {
         display: block;
         font-weight: 600;
@@ -256,7 +236,7 @@
         <nav class="settings-nav">
             <a href="{% url 'accounts:profile' %}">👤 Профиль</a>
             <a href="{% url 'accounts:settings' %}" class="active">⚙️ Настройки</a>
-            <a href="{% url 'committee_dashboard' %}">📊 На дашборд</a>
+            <a href="{% url 'committee_dashboard' %}">📊 На главную</a>
             {% if user.is_superuser or can_manage_system %}
             <a href="{% url 'admin_panel:admin_panel' %}">🛠 Управление</a>
             {% endif %}
@@ -269,114 +249,131 @@
             Управление уведомлениями, безопасностью и интерфейсом.
         </p>
 
+        {% if messages %}
+            {% for message in messages %}
+                <div style="padding:0.7rem 1rem; border-radius:12px; margin-bottom:1rem;
+                    {% if message.tags == 'error' %}background:#fee2e2; color:#b91c1c;
+                    {% else %}background:#dcfce7; color:#166534;{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
         <div class="settings-tabs">
-            <button class="settings-tab active" data-tab="notifications">Уведомления</button>
-            <button class="settings-tab" data-tab="security">Безопасность</button>
-            <button class="settings-tab" data-tab="interface">Интерфейс</button>
-            <button class="settings-tab" data-tab="about">О системе</button>
+            <button type="button" class="settings-tab active" data-tab="notifications">Уведомления</button>
+            <button type="button" class="settings-tab" data-tab="security">Безопасность</button>
+            <button type="button" class="settings-tab" data-tab="interface">Интерфейс</button>
+            <button type="button" class="settings-tab" data-tab="about">О системе</button>
         </div>
 
         <!-- Вкладка: Уведомления -->
         <div class="tab-panel active" id="tab-notifications">
-            <div class="setting-row">
-                <div class="setting-info">
-                    <strong>Email-уведомления</strong>
-                    <span>Получать письма о новых предписаниях и изменениях статусов</span>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="settings">
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <strong>Email-уведомления</strong>
+                        <span>Получать письма о новых предписаниях и изменениях статусов</span>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="notify_email" {% if user.notify_email %}checked{% endif %}>
+                        <span class="slider"></span>
+                    </label>
                 </div>
-                <label class="switch">
-                    <input type="checkbox" checked>
-                    <span class="slider"></span>
-                </label>
-            </div>
-            <div class="setting-row">
-                <div class="setting-info">
-                    <strong>Напоминания о сроках</strong>
-                    <span>Уведомлять за 10 рабочих дней до истечения срока</span>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <strong>Напоминания о сроках</strong>
+                        <span>Уведомлять за 10 рабочих дней до истечения срока</span>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="notify_deadlines" {% if user.notify_deadlines %}checked{% endif %}>
+                        <span class="slider"></span>
+                    </label>
                 </div>
-                <label class="switch">
-                    <input type="checkbox" checked>
-                    <span class="slider"></span>
-                </label>
-            </div>
-            <div class="setting-row">
-                <div class="setting-info">
-                    <strong>Уведомления о просроченных</strong>
-                    <span>Ежедневная сводка по просроченным предписаниям</span>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <strong>Уведомления о просроченных</strong>
+                        <span>Ежедневная сводка по просроченным предписаниям</span>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="notify_overdue_daily" {% if user.notify_overdue_daily %}checked{% endif %}>
+                        <span class="slider"></span>
+                    </label>
                 </div>
-                <label class="switch">
-                    <input type="checkbox">
-                    <span class="slider"></span>
-                </label>
-            </div>
-            <button class="btn-save" onclick="alert('Настройки уведомлений сохранены (демо)')">
-                💾 Сохранить настройки
-            </button>
+                <button type="submit" class="btn-save">💾 Сохранить настройки</button>
+            </form>
         </div>
 
         <!-- Вкладка: Безопасность -->
         <div class="tab-panel" id="tab-security">
-            <div class="setting-row">
-                <div class="setting-info">
-                    <strong>Смена пароля</strong>
-                    <span>Рекомендуется менять пароль не реже раза в 6 месяцев</span>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="change_password">
+
+                <div class="form-row">
+                    <label>Текущий пароль</label>
+                    <input type="password" name="current_password" required>
                 </div>
-                <button class="btn-outline" onclick="alert('Форма смены пароля будет добавлена позже')">
-                    Сменить пароль
-                </button>
-            </div>
-            <div class="setting-row">
+                <div class="form-row">
+                    <label>Новый пароль</label>
+                    <input type="password" name="new_password1" required>
+                </div>
+                <div class="form-row">
+                    <label>Повторите новый пароль</label>
+                    <input type="password" name="new_password2" required>
+                </div>
+                <button type="submit" class="btn-save">🔒 Сменить пароль</button>
+            </form>
+
+            <div class="setting-row" style="margin-top:1.5rem;">
                 <div class="setting-info">
                     <strong>Двухфакторная аутентификация</strong>
                     <span>Дополнительная защита при входе в систему</span>
                 </div>
                 <span class="info-badge">Скоро</span>
             </div>
-            <div class="setting-row">
-                <div class="setting-info">
-                    <strong>Активные сессии</strong>
-                    <span>Устройства, с которых выполнен вход</span>
-                </div>
-                <button class="btn-outline" onclick="alert('Список сессий (демо)')">
-                    Посмотреть
-                </button>
-            </div>
         </div>
 
         <!-- Вкладка: Интерфейс -->
         <div class="tab-panel" id="tab-interface">
-            <div class="setting-row">
-                <div class="setting-info">
-                    <strong>Компактный режим таблиц</strong>
-                    <span>Уменьшить высоту строк в реестре предписаний</span>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="settings">
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <strong>Компактный режим таблиц</strong>
+                        <span>Уменьшить высоту строк в реестре предписаний</span>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="compact_tables" {% if user.compact_tables %}checked{% endif %}>
+                        <span class="slider"></span>
+                    </label>
                 </div>
-                <label class="switch">
-                    <input type="checkbox">
-                    <span class="slider"></span>
-                </label>
-            </div>
-            <div class="setting-row">
-                <div class="setting-info">
-                    <strong>Показывать финансирование</strong>
-                    <span>Отображать суммы финансирования на карточках учреждений</span>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <strong>Показывать финансирование</strong>
+                        <span>Отображать суммы финансирования на карточках учреждений</span>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="show_funding" {% if user.show_funding %}checked{% endif %}>
+                        <span class="slider"></span>
+                    </label>
                 </div>
-                <label class="switch">
-                    <input type="checkbox" checked>
-                    <span class="slider"></span>
-                </label>
-            </div>
-            <div class="setting-row">
-                <div class="setting-info">
-                    <strong>Автообновление дашборда</strong>
-                    <span>Обновлять статистику каждые 5 минут</span>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <strong>Автообновление дашборда</strong>
+                        <span>Обновлять статистику каждые 5 минут</span>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" name="auto_refresh_dashboard" {% if user.auto_refresh_dashboard %}checked{% endif %}>
+                        <span class="slider"></span>
+                    </label>
                 </div>
-                <label class="switch">
-                    <input type="checkbox">
-                    <span class="slider"></span>
-                </label>
-            </div>
-            <button class="btn-save" onclick="alert('Настройки интерфейса сохранены (демо)')">
-                💾 Сохранить настройки
-            </button>
+                <button type="submit" class="btn-save">💾 Сохранить настройки</button>
+            </form>
         </div>
 
         <!-- Вкладка: О системе -->
@@ -408,7 +405,7 @@
         </div>
 
         <div style="margin-top:1.5rem;">
-            <a href="{% url 'committee_dashboard' %}" class="btn-outline">← Назад на дашборд</a>
+            <a href="{% url 'committee_dashboard' %}" class="btn-outline">← Назад на главную</a>
         </div>
     </main>
 </div>

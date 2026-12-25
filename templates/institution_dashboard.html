@@ -8,7 +8,7 @@
     <h2>{{ institution.name }}</h2>
     <div>
         <a href="{% url 'prescriptions:order_create' %}?institution={{ institution.id }}&next={{ request.path }}" class="btn-primary" style="text-decoration:none;">➕ Создать предписание</a>
-        <button class="btn-primary" id="createFundingBtn" style="background:#2b6e4f; margin-left:0.5rem;">💰 Заявка на финансирование</button>
+        <a href="{% url 'funding:funding_create' %}?institution={{ institution.id }}&next={{ request.path }}" class="btn-primary" style="background:#2b6e4f; text-decoration:none; margin-left:0.5rem;">💰 Заявка на финансирование</a>
     </div>
 </div>
 
@@ -57,6 +57,7 @@
         <div class="stat-value">{{ expiring_soon_total }}</div>
         <div class="stat-subtitle">До 10 рабочих дней</div>
     </div>
+    {% if user.show_funding %}
     <div class="stat-card">
         <div class="stat-icon purple-icon">
             <svg fill="none" viewBox="0 0 24 24" stroke-width="2">
@@ -67,6 +68,7 @@
         <div class="stat-value" style="font-size:34px;">{{ institution.funding|floatformat:0 }} ₽</div>
         <div class="stat-subtitle">текущий год</div>
     </div>
+    {% endif %}
 </div>
 
 <!-- Таблица предписаний -->
@@ -147,12 +149,48 @@
     {% endfor %}
 </div>
 
-<div class="funding-section" style="margin-top: 24px;">
-    <strong>💰 Финансирование учреждения: {{ institution.funding|floatformat:0 }} ₽</strong>
-    <div id="fundingRequestsList">(Заявки будут здесь)</div>
-</div>
+{% if user.show_funding %}
+<div class="funding-section" style="margin-top: 24px; background:#fff; border-radius:20px; padding:1.5rem; border:1px solid #e2e8f0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <strong style="font-size:1.1rem;">💰 Финансирование учреждения: {{ institution.funding|floatformat:0 }} ₽</strong>
+        <a href="{% url 'funding:funding_list' %}" style="color:#0f3b5c; text-decoration:underline; font-size:0.9rem;">
+            Все заявки →
+        </a>
+    </div>
 
-<!-- Только специфичный скрипт для кнопки заявки (раскрытие строк уже в base.html) -->
+    <div id="fundingRequestsList">
+        {% if funding_requests %}
+            <div style="display:grid; gap:0.5rem;">
+                {% for req in funding_requests %}
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem 1rem; background:#f8fafc; border-radius:12px; gap:1rem;">
+                    <div>
+                        <strong>{{ req.amount|floatformat:0 }} ₽</strong>
+                        <div style="font-size:0.85rem; color:#64748b;">{{ req.purpose|default:"—" }}</div>
+                    </div>
+                    <div>
+                        <span style="padding:0.2rem 0.6rem; border-radius:20px; font-size:0.8rem; font-weight:600;
+                            {% if req.status == 'PAID' %}background:#dcfce7; color:#166534;
+                            {% elif req.status == 'APPROVED' %}background:#dbeafe; color:#1d4ed8;
+                            {% elif req.status == 'REJECTED' %}background:#fee2e2; color:#b91c1c;
+                            {% else %}background:#fef9c3; color:#854d0e;{% endif %}">
+                            {{ req.get_status_display }}
+                        </span>
+                    </div>
+                    <div style="font-size:0.85rem; color:#64748b;">
+                        {{ req.created_at|date:"d.m.Y H:i" }}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div style="color:#94a3b8; font-size:0.95rem;">
+                Заявок на финансирование пока нет.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('createFundingBtn')?.addEventListener('click', function() {

@@ -169,5 +169,11 @@
     });
 </script>
 {% block extra_js %}{% endblock %}
+
+{% if user.is_authenticated and user.compact_tables %}
+<style>
+    .table-row { padding-top: 6px !important; padding-bottom: 6px !important; }
+</style>
+{% endif %}
 </body>
 </html>

@@ -6,7 +6,8 @@
     - авторизацию пользователя;
     - завершение пользовательской сессии;
     - определение стартовой страницы после входа;
-    - просмотр и редактирование профиля пользователя.
+    - просмотр и редактирование профиля пользователя;
+    - настройки пользователя.
 """
 
 from django.contrib import messages
@@ -14,6 +15,7 @@ from django.contrib.auth import (
     authenticate,
     login,
     logout,
+    update_session_auth_hash,
 )
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
@@ -162,4 +164,49 @@ def profile_view(request):
 
 @login_required
 def settings_view(request):
-    return render(request, "accounts/settings.html", {"user": request.user})
+    """
+    Отображает и сохраняет настройки пользователя,
+    а также позволяет сменить пароль (вкладка «Безопасность»).
+    """
+    user = request.user
+
+    if request.method == "POST":
+        action = request.POST.get("action", "settings")
+
+        # ------------------------------------------------
+        # Смена пароля
+        # ------------------------------------------------
+        if action == "change_password":
+            current = request.POST.get("current_password", "")
+            new1 = request.POST.get("new_password1", "")
+            new2 = request.POST.get("new_password2", "")
+
+            if not user.check_password(current):
+                messages.error(request, "Неверный текущий пароль.")
+            elif not new1 or new1 != new2:
+                messages.error(request, "Новые пароли не совпадают.")
+            elif len(new1) < 8:
+                messages.error(request, "Пароль должен быть не короче 8 символов.")
+            else:
+                user.set_password(new1)
+                user.save()
+                update_session_auth_hash(request, user)
+                messages.success(request, "Пароль успешно изменён.")
+
+            return redirect("accounts:settings")
+
+        # ------------------------------------------------
+        # Обычные настройки (вкладки «Уведомления», «Интерфейс»)
+        # ------------------------------------------------
+        user.notify_email = request.POST.get("notify_email") == "on"
+        user.notify_deadlines = request.POST.get("notify_deadlines") == "on"
+        user.notify_overdue_daily = request.POST.get("notify_overdue_daily") == "on"
+        user.compact_tables = request.POST.get("compact_tables") == "on"
+        user.show_funding = request.POST.get("show_funding") == "on"
+        user.auto_refresh_dashboard = request.POST.get("auto_refresh_dashboard") == "on"
+        user.save()
+
+        messages.success(request, "Настройки сохранены.")
+        return redirect("accounts:settings")
+
+    return render(request, "accounts/settings.html", {"user": user})

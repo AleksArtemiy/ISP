@@ -20,6 +20,7 @@ urlpatterns = [
     path('accounts/', include('apps.accounts.urls')),
     path('admin-panel/', include('apps.admin_panel.urls')),
     path('dashboard/', include('apps.dashboard.urls')),
+    path("funding/", include("apps.funding.urls")),
 ]
 
 if settings.DEBUG:
