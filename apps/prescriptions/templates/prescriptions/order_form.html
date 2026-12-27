@@ -8,7 +8,7 @@
 
 {% block content %}
 <div class="prescription-form-page">
-    <a class="form-back" href="{% if next %}{{ next }}{% else %}{% url 'prescriptions:order_list' %}{% endif %}">
+    <a class="form-back" href="{{ next }}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
         Назад
     </a>
@@ -225,7 +225,7 @@
             </div>
 
             <footer class="form-actions">
-                <a href="{% if next %}{{ next }}{% else %}{% url 'prescriptions:order_list' %}{% endif %}" class="form-button form-button--cancel">Отмена</a>
+                <a href="{{ next }}" class="form-button form-button--cancel">Отмена</a>
                 <button type="submit" class="form-button form-button--primary">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>
                     {% if object %}Сохранить изменения{% else %}Создать предписание{% endif %}

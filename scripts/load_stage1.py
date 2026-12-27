@@ -84,7 +84,7 @@ def main():
         values = [('login and redirect', time.perf_counter()-started)]
         barrier.wait(timeout=45)
         for _ in range(2):
-            for label, path in (('dashboard', '/'), ('list', '/prescriptions/'), ('detail', f'/prescriptions/{order_id}/')):
+            for label, path in (('dashboard', '/'), ('detail', f'/prescriptions/{order_id}/')):
                 started = time.perf_counter()
                 with opener.open(base+path, timeout=60) as response:
                     response.read()

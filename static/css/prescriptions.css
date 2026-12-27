@@ -79,7 +79,7 @@ body {
     outline: none;
     background: transparent;
     width: 100%;
-    font-size: 20px;
+    font-size: 14px;
     color: #334155;
 }
 
@@ -151,6 +151,16 @@ body {
 
 .table-row:hover {
     background: #f9fafb;
+}
+
+.table-row[hidden] {
+    display: none;
+}
+
+.search-empty {
+    padding: 24px;
+    text-align: center;
+    color: var(--muted);
 }
 
 .expand-btn {

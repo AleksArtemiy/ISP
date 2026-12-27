@@ -116,6 +116,10 @@ body {
     color: #94a3b8;
 }
 
+.search-box:focus-within {
+    border-color: var(--blue);
+}
+
 .topbar-right {
     display: flex;
     align-items: center;
@@ -374,6 +378,11 @@ body {
 .school-card:hover {
     transform: translateY(-3px);
     box-shadow: 0 10px 30px rgba(0, 0, 0, .05);
+}
+
+.school-title a {
+    color: inherit;
+    text-decoration: none;
 }
 
 .school-title {

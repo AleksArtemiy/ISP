@@ -95,7 +95,7 @@ def main():
         client = Client()
         assert client.post('/login/', {'email': user.email, 'password': 'Synthetic-Smoke-941!'}).status_code == 302
         assert client.get('/').status_code == 200
-        assert client.get('/prescriptions/').status_code == 200
+        assert b'SMOKE-1' in client.get('/').content
         response = client.get(f'/prescriptions/files/{File.objects.get(order=order).pk}/download/')
         download_hash = hashlib.sha256(b''.join(response.streaming_content)).hexdigest()
 

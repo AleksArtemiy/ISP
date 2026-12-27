@@ -3,7 +3,6 @@
 
 Модуль отвечает за:
 
-    - просмотр реестра предписаний;
     - просмотр отдельного предписания;
     - создание и редактирование предписаний;
     - завершение предписания;
@@ -82,12 +81,10 @@ from django.shortcuts import (
     redirect,
     render,
 )
-from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.generic import (
     CreateView,
     DetailView,
-    ListView,
     UpdateView,
 )
 from django.views.decorators.http import require_safe
@@ -112,8 +109,7 @@ from .models import (
 )
 from .uploads import validate_uploaded_files
 from .private_files import private_path, download_name
-from .navigation import safe_next
-from .filters import OrderFilters
+from .navigation import dashboard_url, safe_next
 
 
 logger = logging.getLogger(__name__)
@@ -481,119 +477,14 @@ def complete_order(request, pk):
     )
 
 
-class OrderListView(
-    PrescriptionAccessMixin,
-    ListView,
-):
-    """
-    Отображает реестр предписаний.
+@login_required
+@require_safe
+def legacy_list_redirect(request):
+    """Send old registry bookmarks to the user's dashboard."""
+    if not (can_access_all_institutions(request.user) or has_own_institution(request.user)):
+        raise PermissionDenied("Недостаточно прав для работы с предписаниями.")
+    return redirect(dashboard_url(request.user))
 
-    COMMITTEE и Django-superuser видят предписания
-    всех учреждений.
-
-    DIRECTOR видит только предписания собственного учреждения.
-
-    Для неизвестной или некорректной роли используется
-    deny by default.
-    """
-
-    model = Order
-
-    template_name = (
-        "prescriptions/order_list.html"
-    )
-
-    context_object_name = "orders"
-
-    paginate_by = 20
-
-    def get_queryset(self):
-        """
-        Формирует доступный пользователю QuerySet.
-
-        DIRECTOR никогда не получает общий QuerySet.
-
-        Даже если пользователь вручную передаст параметр
-        institution в URL, директор остаётся ограничен
-        собственным учреждением.
-        """
-
-        queryset = (
-            Order.objects
-            .select_related(
-                "institution",
-                "authority",
-                "created_by_user",
-            )
-        )
-
-        user = self.request.user
-
-        if has_own_institution(user) and not can_access_all_institutions(user):
-            queryset = queryset.filter(
-                institution_id=user.institution_id,
-            )
-        elif not can_access_all_institutions(user):
-            return queryset.none()
-        self.filter_form = OrderFilters(self.request.GET, user=user)
-        return self.filter_form.apply(queryset)
-
-    def get_context_data(
-        self,
-        **kwargs,
-    ):
-        """
-        Добавляет параметры фильтрации в контекст шаблона.
-        """
-
-        context = super().get_context_data(
-            **kwargs
-        )
-
-        context["current_status"] = (
-            self.request.GET.get(
-                "status",
-                "",
-            )
-        )
-        context['filter_form'] = self.filter_form
-
-        context["current_institution"] = (
-            self.request.GET.get(
-                "institution",
-                "",
-            )
-        )
-
-        context["search_query"] = (
-            self.request.GET.get(
-                "q",
-                "",
-            )
-        )
-
-        context["current_order_by"] = (
-            self.request.GET.get(
-                "order_by",
-                "-created_at",
-            )
-        )
-
-        if can_access_all_institutions(
-            self.request.user
-        ):
-            context["institutions"] = (
-                Institution.objects
-                .all()
-                .order_by(
-                    "short_name"
-                )
-            )
-
-        else:
-            context["institutions"] = None
-
-        return context
 
 
 class OrderDetailView(
@@ -695,10 +586,6 @@ class OrderCreateView(
 
     template_name = (
         "prescriptions/order_form.html"
-    )
-
-    success_url = reverse_lazy(
-        "prescriptions:order_list"
     )
 
     def get_locked_institution_id(self):
@@ -1011,10 +898,6 @@ class OrderUpdateView(
 
     template_name = (
         "prescriptions/order_form.html"
-    )
-
-    success_url = reverse_lazy(
-        "prescriptions:order_list"
     )
 
     def get_queryset(self):

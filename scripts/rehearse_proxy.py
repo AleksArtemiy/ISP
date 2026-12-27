@@ -283,8 +283,7 @@ def main():
         assert not LoginThrottle.objects.filter(attempts__gt=0).exists()
         checks['40_successful_nat_logins_zero_budget'] = True
         print('40 NAT logins passed; checking pages, writes and access controls.', flush=True)
-        for path, label in (('/', 'dashboard'), ('/prescriptions/', 'list'),
-                            (f'/prescriptions/{own_order.pk}/', 'detail')):
+        for path, label in (('/', 'dashboard'), (f'/prescriptions/{own_order.pk}/', 'detail')):
             def read(session):
                 start = time.perf_counter()
                 scoped_path = f'/prescriptions/{foreign_order.pk}/' if label == 'detail' and session is sessions[1] else path
@@ -315,7 +314,7 @@ def main():
         assert downloaded[2]['Content-Disposition'].startswith('attachment;')
         assert Session(base, context).request('/media/' + file.file_path.replace('\\', '/'))[0] == 404
         assert sessions[1].request(f'/prescriptions/files/{file.pk}/download/')[0] == 404
-        assert b'HTTPS-CREATE' in timed('committee visibility', lambda: committee.request('/prescriptions/'))[1]
+        assert b'HTTPS-CREATE' in timed('committee visibility', lambda: committee.request('/'))[1]
         checks['create_owner_scope_and_private_download'] = True
         edit = dict(payload, number='HTTPS-EDIT', status='NEW', **{'violations-INITIAL_FORMS': '0'})
         assert director.request(f'/prescriptions/update/{created.pk}/', edit)[0] == 200
@@ -349,7 +348,7 @@ def main():
         assert File.objects.filter(pk=file.pk).exists() and (media/file.file_path).exists()
         checks['admin_invariants_and_history'] = True
         assert director.request('/logout/', {}, csrf=False)[0] == 403
-        page = committee.request('/prescriptions/')[2]
+        page = committee.request('/')[2]
         assert page['Strict-Transport-Security'] == 'max-age=3600'
         assert page['X-Frame-Options'] == 'DENY'
         session_cookie = next(c for c in committee.cookies if c.name == 'sessionid')
