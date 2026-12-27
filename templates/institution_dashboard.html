@@ -6,9 +6,9 @@
 {% block content %}
 <div class="section-header">
     <h2>{{ institution.name }}</h2>
-    <div>
+    <div class="institution-actions">
         <a href="{% url 'prescriptions:order_create' %}?institution={{ institution.id }}&next={{ request.path }}" class="btn-primary" style="text-decoration:none;">➕ Создать предписание</a>
-        <button class="btn-primary" id="createFundingBtn" style="background:#2b6e4f; margin-left:0.5rem;">💰 Заявка на финансирование</button>
+        <button class="btn-primary" id="createFundingBtn" style="background:#2b6e4f;">💰 Заявка на финансирование</button>
     </div>
 </div>
 

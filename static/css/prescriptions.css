@@ -50,7 +50,6 @@ body {
     gap: 18px;
 }
 
-.search-box,
 .select-box {
     height: 58px;
     background: #f8fafc;
@@ -62,29 +61,10 @@ body {
     padding: 0 20px;
 }
 
-.search-box {
-    justify-content: flex-start;
-    gap: 14px;
-}
-
-.search-box svg,
 .select-box svg {
     width: 20px;
     height: 20px;
     stroke: #94a3b8;
-}
-
-.search-box input {
-    border: none;
-    outline: none;
-    background: transparent;
-    width: 100%;
-    font-size: 14px;
-    color: #334155;
-}
-
-.search-box input::placeholder {
-    color: #94a3b8;
 }
 
 .select-box {
