@@ -101,22 +101,14 @@ class PrescriptionAccessTests(Stage1DataMixin, TestCase):
         self.assertEqual(Order.objects.get(number='CREATED').order_violations.count(), 1)
 
 
-class LegacyRegistryTests(Stage1DataMixin, TestCase):
-    def test_bookmarks_redirect_to_the_authorized_dashboard(self):
-        for user, target in ((self.committee, '/'), (self.admin, '/'), (self.system, '/'),
-                             (self.director, f'/institution/{self.inst.pk}/')):
+class DashboardRegistryTests(Stage1DataMixin, TestCase):
+    def test_removed_registry_url_returns_404_for_every_role(self):
+        self.assertEqual(self.client.get('/prescriptions/').status_code, 404)
+        for user in (self.committee, self.admin, self.system, self.director, self.unknown, self.unassigned):
             with self.subTest(user=user.email):
                 self.client.force_login(user)
-                response = self.client.get('/prescriptions/', {'institution': self.other_inst.pk, 'page': 2})
-                self.assertRedirects(response, target)
-                if user == self.director:
-                    self.assertNotContains(self.client.get(target), self.other_order.number)
-
-    def test_bookmarks_require_permission(self):
-        self.assertEqual(self.client.get('/prescriptions/').status_code, 302)
-        for user in (self.unknown, self.unassigned):
-            self.client.force_login(user)
-            self.assertEqual(self.client.get('/prescriptions/').status_code, 403)
+                self.assertEqual(self.client.get('/prescriptions/').status_code, 404)
+                self.assertEqual(self.client.get('/prescriptions/?page=2').status_code, 404)
 
     def test_dashboard_contains_all_orders_for_live_search(self):
         self.client.force_login(self.committee)
