@@ -1,0 +1,74 @@
+{% extends "base_admin.html" %}
+{% load static %}
+{% block title %}Журнал действий{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/audit_log.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="audit-log">
+    <a href="{% url 'admin_panel:admin_panel' %}">← Управление системой</a>
+    <h2>Журнал действий</h2>
+    <details class="audit-filter-panel" {% if request.GET %}open{% endif %}>
+        <summary>Фильтры</summary>
+        <form method="get" class="audit-filters">
+            {% for field in filters %}
+            <div>
+                {{ field.label_tag }}
+                {{ field }}
+                {{ field.errors }}
+            </div>
+            {% endfor %}
+            <div class="audit-buttons">
+                <button type="submit" class="admin-btn admin-btn-primary">Найти</button>
+                <a href="{% url 'admin_panel:audit_log' %}">Сбросить</a>
+            </div>
+        </form>
+    </details>
+
+    {% if not filters.errors %}
+    <p class="audit-count">Событий {{ page.paginator.count }}</p>
+    <ol class="audit-events">
+        {% for event in page %}
+        <li>
+            <div>
+                <time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"d.m.Y H:i:s" }}</time>
+                <span class="audit-result audit-{{ event.result }}">{{ event.get_result_display }}</span>
+            </div>
+            <div>
+                <strong>{{ event.actor_name }}</strong>
+                {% if event.actor_role %}<span>{{ event.actor_role }}</span>{% endif %}
+                {% if event.actor_id %}<span>ID {{ event.actor_id }}</span>{% endif %}
+            </div>
+            <div>
+                <strong>{{ event.get_action_display }}</strong>
+                {% if event.institution_name %}<span>{{ event.institution_name }}</span>{% endif %}
+                {% if event.order_id %}
+                <a href="{% url 'prescriptions:order_detail' event.order_id %}?next={{ request.get_full_path|urlencode:'' }}">Предписание № {{ event.order_number }}</a>
+                {% endif %}
+                {% if event.subject %}<span>{{ event.subject }}</span>{% endif %}
+                {% if event.details %}<p>{{ event.details|linebreaksbr }}</p>{% endif %}
+            </div>
+            <div class="audit-request">
+                <span>Номер запроса</span>
+                <a href="?request_id={{ event.request_id }}">{{ event.request_id }}</a>
+            </div>
+        </li>
+        {% empty %}
+        <li>Событий не найдено.</li>
+        {% endfor %}
+    </ol>
+    {% if page.has_other_pages %}
+    <nav class="audit-pages" aria-label="Страницы журнала">
+        {% if page.has_previous %}
+        <a href="{% querystring page=page.previous_page_number %}">Новее</a>
+        {% endif %}
+        <span>{{ page.number }} из {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}
+        <a href="{% querystring page=page.next_page_number %}">Ранее</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+    {% endif %}
+</section>
+{% endblock %}

@@ -7,7 +7,7 @@
     - надзорными органами (SupervisoryAuthority)
     - типами учреждений (InstitutionType)
 
-Все представления доступны только суперпользователям.
+Представления доступны администраторам системы и суперпользователям Django.
 Поддерживают работу через модальные окна (AJAX) и обычные GET/POST-запросы.
 """
 from django.shortcuts import render, redirect, get_object_or_404
@@ -15,10 +15,12 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models.deletion import ProtectedError
 from django.core.exceptions import PermissionDenied
 from functools import wraps
 from apps.accounts.permissions import can_access_admin_panel, is_django_admin
+from apps.audit.events import Action, Result, event, invalid_form, observation, save_form, subject_for
 
 from apps.institutions.models import Institution, InstitutionType
 from apps.prescriptions.models import SupervisoryAuthority
@@ -28,7 +30,7 @@ User = get_user_model()
 
 
 def admin_required(view_func):
-    """Декоратор: доступ только для суперпользователей."""
+    """Доступ по правилам прикладной панели администратора."""
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
         if not can_access_admin_panel(request.user):
@@ -42,6 +44,13 @@ def is_ajax(request):
     return request.META.get('HTTP_X_REQUESTED_WITH') == 'XMLHttpRequest' or request.GET.get('modal') == '1'
 
 
+def valid_form(request, form):
+    if form.is_valid():
+        return True
+    invalid_form(request)
+    return False
+
+
 def managed_users(request):
     users = User.objects.all()
     if not is_django_admin(request.user):
@@ -51,8 +60,13 @@ def managed_users(request):
 
 def delete_reference(request, obj, label):
     try:
-        obj.delete()
+        with transaction.atomic():
+            event(request, Action.REFERENCE_DELETE, subject=subject_for(obj),
+                  institution=obj if isinstance(obj, Institution) else None)
+            obj.delete()
     except ProtectedError:
+        observation(request, Action.REFERENCE_DELETE, result=Result.DENIED,
+                    subject=subject_for(obj), details="Запись используется в системе")
         error = 'Удаление запрещено: запись связана с историческими данными. Сначала проверьте связи.'
         if is_ajax(request):
             return JsonResponse({'success': False, 'error': error}, status=409)
@@ -87,8 +101,8 @@ def institution_create(request):
     """Создание учреждения."""
     if request.method == 'POST':
         form = InstitutionForm(request.POST)
-        if form.is_valid():
-            form.save()
+        if valid_form(request, form):
+            save_form(request, form)
             messages.success(request, 'Учреждение создано')
             if is_ajax(request):
                 return JsonResponse({'success': True})
@@ -109,8 +123,8 @@ def institution_edit(request, pk):
     inst = get_object_or_404(Institution, pk=pk)
     if request.method == 'POST':
         form = InstitutionForm(request.POST, instance=inst)
-        if form.is_valid():
-            form.save()
+        if valid_form(request, form):
+            save_form(request, form)
             messages.success(request, 'Учреждение обновлено')
             if is_ajax(request):
                 return JsonResponse({'success': True})
@@ -145,8 +159,8 @@ def user_create(request):
     """Создание пользователя."""
     if request.method == 'POST':
         form = UserForm(request.POST)
-        if form.is_valid():
-            user = form.save()
+        if valid_form(request, form):
+            user = save_form(request, form)
             messages.success(request, f'Пользователь {user.email} создан')
             if is_ajax(request):
                 return JsonResponse({'success': True})
@@ -167,8 +181,8 @@ def user_edit(request, pk):
     user = get_object_or_404(managed_users(request), pk=pk)
     if request.method == 'POST':
         form = UserForm(request.POST, instance=user)
-        if form.is_valid():
-            form.save()
+        if valid_form(request, form):
+            save_form(request, form)
             messages.success(request, 'Пользователь обновлён')
             if is_ajax(request):
                 return JsonResponse({'success': True})
@@ -188,8 +202,11 @@ def user_delete(request, pk):
     """Удаление пользователя."""
     user = get_object_or_404(managed_users(request), pk=pk)
     if request.method == 'POST':
-        user.is_active = False
-        user.save(update_fields=['is_active', 'updated_at'])
+        with transaction.atomic():
+            if user.is_active:
+                user.is_active = False
+                user.save(update_fields=['is_active', 'updated_at'])
+                event(request, Action.USER_DISABLE, subject=subject_for(user), institution=user.institution)
         messages.success(request, 'Пользователь деактивирован. История сохранена.')
         if is_ajax(request):
             return JsonResponse({'success': True})
@@ -207,8 +224,8 @@ def authority_create(request):
     """Создание надзорного органа."""
     if request.method == 'POST':
         form = SupervisoryAuthorityForm(request.POST)
-        if form.is_valid():
-            form.save()
+        if valid_form(request, form):
+            save_form(request, form)
             messages.success(request, 'Надзорный орган создан')
             if is_ajax(request):
                 return JsonResponse({'success': True})
@@ -229,8 +246,8 @@ def authority_edit(request, pk):
     auth = get_object_or_404(SupervisoryAuthority, pk=pk)
     if request.method == 'POST':
         form = SupervisoryAuthorityForm(request.POST, instance=auth)
-        if form.is_valid():
-            form.save()
+        if valid_form(request, form):
+            save_form(request, form)
             messages.success(request, 'Надзорный орган обновлён')
             if is_ajax(request):
                 return JsonResponse({'success': True})
@@ -264,8 +281,8 @@ def institution_type_create(request):
     """Создание типа учреждения."""
     if request.method == 'POST':
         form = InstitutionTypeForm(request.POST)
-        if form.is_valid():
-            form.save()
+        if valid_form(request, form):
+            save_form(request, form)
             messages.success(request, 'Тип учреждения создан')
             if is_ajax(request):
                 return JsonResponse({'success': True})
@@ -286,8 +303,8 @@ def institution_type_edit(request, pk):
     inst_type = get_object_or_404(InstitutionType, pk=pk)
     if request.method == 'POST':
         form = InstitutionTypeForm(request.POST, instance=inst_type)
-        if form.is_valid():
-            form.save()
+        if valid_form(request, form):
+            save_form(request, form)
             messages.success(request, 'Тип учреждения обновлён')
             if is_ajax(request):
                 return JsonResponse({'success': True})

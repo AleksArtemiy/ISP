@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from apps.accounts.permissions import can_access_all_institutions, can_access_institution, has_own_institution
+from apps.audit.events import Action, Result, observation
 from apps.institutions.models import Institution
 from apps.prescriptions.deadlines import deadline_display, warning_end
 from apps.prescriptions.models import Order
@@ -31,6 +32,8 @@ def institution_access_required(view):
         if can_access_institution(request.user, institution_id):
             return view(request, institution_id, *args, **kwargs)
         if has_own_institution(request.user):
+            observation(request, Action.ACCESS, result=Result.DENIED,
+                        details=f"Запрошено другое учреждение · ID {institution_id}")
             return redirect("institution_dashboard", institution_id=request.user.institution_id)
         raise PermissionDenied("Недостаточно прав для просмотра учреждения.")
     return wrapper

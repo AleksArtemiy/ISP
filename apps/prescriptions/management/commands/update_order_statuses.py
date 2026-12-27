@@ -2,6 +2,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
+from apps.audit.events import automatic_status_changes
 from apps.prescriptions.deadlines import warning_end
 from apps.prescriptions.models import Order
 
@@ -22,7 +23,18 @@ class Command(BaseCommand):
         }
         total = 0
         for status, queryset in groups.items():
-            count = queryset.exclude(status=status).update(status=status, updated_at=timezone.now())
+            changed = list(
+                queryset.exclude(status=status)
+                .select_related("institution")
+                .select_for_update(of=("self",))
+                .order_by("pk")
+            )
+            count = len(changed)
+            if changed:
+                Order.objects.filter(pk__in=[order.pk for order in changed]).update(
+                    status=status, updated_at=timezone.now()
+                )
+                automatic_status_changes(changed, status)
             total += count
             self.stdout.write(f"{status}: {count}")
         self.stdout.write(self.style.SUCCESS(f"Изменено: {total}"))

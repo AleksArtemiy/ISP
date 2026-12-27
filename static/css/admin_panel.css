@@ -197,6 +197,13 @@ body {
     transition: .2s;
 }
 
+.admin-tab.audit-link {
+    margin-left: auto;
+    text-decoration: none;
+    color: var(--blue);
+    background: var(--blue-light);
+}
+
 .admin-tab:hover {
     background: var(--blue-light);
     color: var(--blue);

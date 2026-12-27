@@ -20,3 +20,4 @@ PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 MEDIA_ROOT = BASE_DIR / ".stage1" / "test_media"  # noqa: F405
 DEBUG = False
 LOGGING['loggers']['django']['level'] = 'CRITICAL'  # noqa: F405
+LOGGING['loggers']['apps.audit.requests'] = {'level': 'WARNING'}  # noqa: F405

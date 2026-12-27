@@ -10,8 +10,11 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.accounts.views import login_view, logout_view
+from apps.audit.views import server_error
 from apps.dashboard.views import committee_dashboard, institution_dashboard
 
+
+handler500 = server_error
 
 urlpatterns = [
     path("admin/", admin.site.urls),

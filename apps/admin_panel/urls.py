@@ -1,6 +1,3 @@
-from django.urls import path
-from . import views
-
 """
 Маршруты панели администратора.
 
@@ -13,6 +10,7 @@ from . import views
 """
 
 from django.urls import path
+from apps.audit.views import audit_log
 from . import views
 
 app_name = 'admin_panel'
@@ -20,6 +18,7 @@ app_name = 'admin_panel'
 urlpatterns = [
     # Главная страница админ-панели
     path('', views.admin_panel, name='admin_panel'),
+    path('audit/', audit_log, name='audit_log'),
     
     # Учреждения
     path('institution/create/', views.institution_create, name='admin_institution_create'),

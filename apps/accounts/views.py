@@ -27,6 +27,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.audit.events import Action, Result, invalid_form, observation, save_form
+
 from .forms import ProfileForm
 from .permissions import (
     can_access_admin_panel,
@@ -100,6 +102,7 @@ def login_view(request):
         password = request.POST.get("password", "")
 
         if not email:
+            observation(request, Action.LOGIN, result=Result.DENIED, details="Не указан адрес почты")
             messages.error(
                 request,
                 "Пожалуйста, введите email.",
@@ -107,6 +110,7 @@ def login_view(request):
             return render(request, "accounts/login.html")
 
         if not password:
+            observation(request, Action.LOGIN, result=Result.DENIED, details="Не указан пароль")
             messages.error(
                 request,
                 "Пожалуйста, введите пароль.",
@@ -118,6 +122,7 @@ def login_view(request):
             email,
         )
         if attempt is None:
+            observation(request, Action.LOGIN, result=Result.DENIED, details="Превышен лимит попыток")
             messages.error(
                 request,
                 "Слишком много попыток входа. Повторите через 15 минут.",
@@ -140,6 +145,7 @@ def login_view(request):
             release_login_attempt(attempt)
 
         if user is None:
+            observation(request, Action.LOGIN, result=Result.DENIED, details="Вход отклонён")
             messages.error(
                 request,
                 "Неверный email или пароль.",
@@ -148,6 +154,7 @@ def login_view(request):
 
         redirect_url = get_redirect_url(user)
         if redirect_url is None:
+            observation(request, Action.LOGIN, result=Result.DENIED, details="Учётная запись не настроена")
             messages.error(
                 request,
                 (
@@ -199,7 +206,12 @@ def profile_view(request):
     )
 
     if request.method == "POST" and form.is_valid():
-        updated_user = form.save()
+        try:
+            updated_user = save_form(request, form, profile=True)
+        except Exception:
+            if user.avatar and user.avatar.name != old_avatar_name and user.avatar._committed:
+                user.avatar.storage.delete(user.avatar.name)
+            raise
         new_avatar_name = (
             updated_user.avatar.name
             if updated_user.avatar
@@ -220,6 +232,8 @@ def profile_view(request):
         )
         return redirect("accounts:profile")
 
+    if request.method == "POST":
+        invalid_form(request)
     return render(
         request,
         "accounts/profile.html",

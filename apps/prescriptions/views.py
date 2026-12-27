@@ -74,6 +74,7 @@ from django.core.exceptions import (
     PermissionDenied,
     ValidationError,
 )
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import (
@@ -95,6 +96,10 @@ from apps.accounts.permissions import (
     has_own_institution,
     is_director,
 )
+from apps.audit.events import (
+    Action, Result, event, file_event, invalid_form, observation, order_change, order_snapshot, status_change,
+)
+from apps.audit.models import AuditEvent
 from apps.institutions.models import Institution
 
 from .forms import (
@@ -167,7 +172,7 @@ class PrescriptionAccessMixin(LoginRequiredMixin):
         )
 
 
-def delete_physical_files(file_paths):
+def delete_physical_files(file_paths, request=None):
     """
     Удаляет новые физические файлы при откате операции.
 
@@ -192,14 +197,12 @@ def delete_physical_files(file_paths):
             if os.path.isfile(full_path):
                 os.remove(full_path)
 
-        except OSError:
-            logger.exception(
-                "Не удалось удалить файл после отката операции: %s",
-                full_path,
-            )
+        except OSError as exc:
+            logger.error("request_id=%s cleanup_failed error=%s",
+                         getattr(request, "request_id", "-"), type(exc).__name__)
 
 
-def handle_uploaded_files(order, files, user):
+def handle_uploaded_files(order, files, user, *, request=None):
     """
     Сохраняет предварительно проверенные файлы.
 
@@ -288,17 +291,17 @@ def handle_uploaded_files(order, files, user):
             # чтобы он был удалён, если последующая запись
             # File.objects.create() завершится ошибкой.
 
-            File.objects.create(
+            file = File.objects.create(
                 order=order,
                 uploaded_by_user=user,
                 original_filename=uploaded_file.name,
                 file_path=file_path,
             )
+            if request is not None:
+                file_event(request, Action.FILE_UPLOAD, file)
 
     except Exception:
-        delete_physical_files(
-            uploaded_paths
-        )
+        delete_physical_files(uploaded_paths, request)
 
         raise
 
@@ -308,7 +311,7 @@ def handle_uploaded_files(order, files, user):
 @login_required
 @require_safe
 def download_file(request, pk):
-    files = File.objects.select_related('order')
+    files = File.objects.select_related('order__institution')
     if not can_access_all_institutions(request.user):
         if not has_own_institution(request.user):
             raise PermissionDenied('Недостаточно прав для скачивания.')
@@ -317,7 +320,16 @@ def download_file(request, pk):
     try:
         stream = private_path(file.file_path).open('rb')
     except (OSError, ValueError):
+        request.missing_document = True
+        observation(request, Action.FILE_DOWNLOAD, order=file.order, result=Result.ERROR,
+                    subject=f"Файл № {file.pk}", details="Не удалось открыть документ")
         raise Http404('Файл не найден.')
+    if request.method == 'GET':
+        try:
+            file_event(request, Action.FILE_DOWNLOAD, file)
+        except Exception:
+            stream.close()
+            raise
     response = FileResponse(stream, as_attachment=True,
         filename=download_name(file.original_filename), content_type='application/octet-stream')
     response['X-Content-Type-Options'] = 'nosniff'
@@ -379,11 +391,15 @@ def complete_order(request, pk):
 
     reports = request.FILES.getlist('report')
     if len(reports) > 1:
+        observation(request, Action.ORDER_STATUS, order=order, result=Result.DENIED,
+                    details="Требуется один итоговый отчёт")
         messages.error(request, 'Для завершения загрузите ровно один итоговый отчёт.')
         return render(request, 'prescriptions/complete_order.html', {'order': order})
     report_file = reports[0] if reports else None
 
     if not report_file:
+        observation(request, Action.ORDER_STATUS, order=order, result=Result.DENIED,
+                    details="Отсутствует итоговый отчёт")
         messages.error(
             request,
             "Необходимо загрузить отчёт о выполнении.",
@@ -407,6 +423,8 @@ def complete_order(request, pk):
         )
 
     except ValidationError as error:
+        observation(request, Action.FILE_UPLOAD, order=order, result=Result.DENIED,
+                    details="Отчёт не прошёл проверку")
         messages.error(
             request,
             str(error),
@@ -424,10 +442,15 @@ def complete_order(request, pk):
 
     try:
         with transaction.atomic():
+            order = get_object_or_404(Order.objects.select_for_update(), pk=pk)
+            if not can_access_institution(request.user, order.institution_id):
+                raise PermissionDenied
+            previous = order.get_status_display()
             uploaded_paths = handle_uploaded_files(
                 order,
                 files,
                 request.user,
+                request=request,
             )
 
             order.status = "COMPLETED"
@@ -438,11 +461,13 @@ def complete_order(request, pk):
                     "updated_at",
                 ]
             )
+            if previous != order.get_status_display():
+                event(request, Action.ORDER_STATUS, order=order, details=status_change(previous, order))
 
     except ValidationError as error:
-        delete_physical_files(
-            uploaded_paths
-        )
+        delete_physical_files(uploaded_paths, request)
+        observation(request, Action.FILE_UPLOAD, order=order, result=Result.ERROR,
+                    details="Не удалось сохранить итоговый отчёт")
 
         messages.error(
             request,
@@ -458,9 +483,7 @@ def complete_order(request, pk):
         )
 
     except Exception:
-        delete_physical_files(
-            uploaded_paths
-        )
+        delete_physical_files(uploaded_paths, request)
         raise
 
     messages.success(
@@ -547,6 +570,12 @@ class OrderDetailView(
         )
 
         context["next"] = safe_next(self.request)
+
+        if self.request.method == "GET":
+            observation(self.request, Action.ORDER_VIEW, order=self.object)
+        if can_access_all_institutions(self.request.user):
+            history = AuditEvent.order_history(self.object.pk)
+            context["history"] = Paginator(history, 10).get_page(self.request.GET.get("history"))
 
         return context
 
@@ -711,6 +740,10 @@ class OrderCreateView(
 
         return context
 
+    def form_invalid(self, form):
+        invalid_form(self.request)
+        return super().form_invalid(form)
+
     def form_valid(self, form):
         """
         Сохраняет новое предписание и связанные данные атомарно.
@@ -736,6 +769,7 @@ class OrderCreateView(
         )
 
         if not violation_formset.is_valid():
+            invalid_form(self.request)
             return self.render_to_response(
                 self.get_context_data(
                     form=form
@@ -757,6 +791,8 @@ class OrderCreateView(
             )
 
         except ValidationError as error:
+            observation(self.request, Action.FILE_UPLOAD, result=Result.DENIED,
+                        details="Вложения не прошли проверку")
             messages.error(
                 self.request,
                 str(error),
@@ -797,6 +833,9 @@ class OrderCreateView(
                 order.status = "NEW"
 
                 order.save()
+                event(self.request, Action.ORDER_CREATE, order=order,
+                      details=f"Статус — {order.get_status_display()}\n"
+                              f"Срок исполнения — {order.deadline_date:%d.%m.%Y}")
 
                 # --------------------------------------------
                 # Нарушения
@@ -831,12 +870,13 @@ class OrderCreateView(
                         order,
                         files,
                         user,
+                        request=self.request,
                     )
 
         except ValidationError as error:
-            delete_physical_files(
-                uploaded_paths
-            )
+            delete_physical_files(uploaded_paths, self.request)
+            observation(self.request, Action.FILE_UPLOAD, result=Result.ERROR,
+                        details="Не удалось сохранить вложения при создании предписания")
 
             messages.error(
                 self.request,
@@ -850,9 +890,7 @@ class OrderCreateView(
             )
 
         except Exception:
-            delete_physical_files(
-                uploaded_paths
-            )
+            delete_physical_files(uploaded_paths, self.request)
             raise
 
         messages.success(
@@ -1008,6 +1046,10 @@ class OrderUpdateView(
 
         return context
 
+    def form_invalid(self, form):
+        invalid_form(self.request, order=self.object)
+        return super().form_invalid(form)
+
     def form_valid(self, form):
         """
         Сохраняет изменения существующего предписания атомарно.
@@ -1035,6 +1077,7 @@ class OrderUpdateView(
         )
 
         if not violation_formset.is_valid():
+            invalid_form(self.request, order=self.object)
             return self.render_to_response(
                 self.get_context_data(
                     form=form
@@ -1054,6 +1097,8 @@ class OrderUpdateView(
             )
 
         except ValidationError as error:
+            observation(self.request, Action.FILE_UPLOAD, order=self.object, result=Result.DENIED,
+                        details="Вложения не прошли проверку")
             messages.error(
                 self.request,
                 str(error),
@@ -1065,20 +1110,18 @@ class OrderUpdateView(
                 )
             )
 
-        original_created_by_user_id = (
-            self.object.created_by_user_id
-        )
-
-        original_institution_id = (
-            self.object.institution_id
-        )
-
         user = self.request.user
 
         uploaded_paths = []
 
         try:
             with transaction.atomic():
+                stored = get_object_or_404(
+                    Order.objects.select_for_update(of=("self",)).select_related("institution", "authority"),
+                    pk=self.object.pk,
+                )
+                before = order_snapshot(stored)
+                previous_violations = set(stored.order_violations.values_list("violation_id", flat=True))
                 order = form.save(
                     commit=False
                 )
@@ -1087,9 +1130,7 @@ class OrderUpdateView(
                 # Автор неизменяем
                 # --------------------------------------------
 
-                order.created_by_user_id = (
-                    original_created_by_user_id
-                )
+                order.created_by_user_id = stored.created_by_user_id
 
                 # --------------------------------------------
                 # Учреждение
@@ -1101,7 +1142,7 @@ class OrderUpdateView(
                     )
 
                     if (
-                        original_institution_id
+                        stored.institution_id
                         != user.institution_id
                     ):
                         raise PermissionDenied(
@@ -1110,6 +1151,7 @@ class OrderUpdateView(
                                 "предписания учреждению пользователя."
                             )
                         )
+                    order.status = stored.status
 
                 elif not can_access_all_institutions(
                     user
@@ -1158,12 +1200,14 @@ class OrderUpdateView(
                         order,
                         files,
                         user,
+                        request=self.request,
                     )
+                order_change(self.request, order, before, previous_violations)
 
         except ValidationError as error:
-            delete_physical_files(
-                uploaded_paths
-            )
+            delete_physical_files(uploaded_paths, self.request)
+            observation(self.request, Action.FILE_UPLOAD, order=stored, result=Result.ERROR,
+                        details="Не удалось сохранить вложения при изменении предписания")
 
             messages.error(
                 self.request,
@@ -1177,9 +1221,7 @@ class OrderUpdateView(
             )
 
         except Exception:
-            delete_physical_files(
-                uploaded_paths
-            )
+            delete_physical_files(uploaded_paths, self.request)
             raise
 
         messages.success(

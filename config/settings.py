@@ -155,6 +155,7 @@ INSTALLED_APPS = [
 # ============================================================
 
 MIDDLEWARE = [
+    "apps.audit.middleware.AuditMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -401,7 +402,10 @@ handler403 = "django.views.defaults.permission_denied"
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'formatters': {'standard': {'format': '{asctime} {levelname} {name} {message}', 'style': '{'}},
+    'formatters': {'standard': {
+        '()': 'apps.audit.logging.RequestLogFormatter',
+        'format': '{asctime} {levelname} {name} {message}', 'style': '{',
+    }},
     'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'standard'}},
     'loggers': {
         'django': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},

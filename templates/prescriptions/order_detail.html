@@ -101,6 +101,40 @@
                 </ul>
             </section>
             {% endwith %}
+            {% if history is not None %}
+            <section id="history" class="detail-section" aria-labelledby="history-title">
+                <h3 class="detail-section-title" id="history-title">
+                    История изменений
+                    <span class="detail-count">{{ history.paginator.count }}</span>
+                </h3>
+                <ol class="detail-history">
+                    {% for event in history %}
+                    <li>
+                        <time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"d.m.Y H:i:s" }}</time>
+                        <div>
+                            <strong>{{ event.get_action_display }}</strong>
+                            <span>{{ event.actor_name }}{% if event.actor_role %} · {{ event.actor_role }}{% endif %}</span>
+                            {% if event.subject %}<p>{{ event.subject }}</p>{% endif %}
+                            {% if event.details %}<p>{{ event.details|linebreaksbr }}</p>{% endif %}
+                        </div>
+                    </li>
+                    {% empty %}
+                    <li class="detail-empty">Записей об изменениях пока нет.</li>
+                    {% endfor %}
+                </ol>
+                {% if history.has_other_pages %}
+                <nav class="detail-history-pages" aria-label="Страницы истории">
+                    {% if history.has_previous %}
+                    <a href="{% querystring history=history.previous_page_number %}#history">Новее</a>
+                    {% endif %}
+                    <span>{{ history.number }} из {{ history.paginator.num_pages }}</span>
+                    {% if history.has_next %}
+                    <a href="{% querystring history=history.next_page_number %}#history">Ранее</a>
+                    {% endif %}
+                </nav>
+                {% endif %}
+            </section>
+            {% endif %}
         </div>
 
         <footer class="detail-actions">
