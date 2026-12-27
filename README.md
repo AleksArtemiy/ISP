@@ -79,7 +79,6 @@ ADMIN не назначает is_staff/is_superuser и не открывает `
 | `/logout/` | Выход только POST с CSRF |
 | `/` и `/dashboard/` | Дашборд Комитета |
 | `/institution/<id>/` | Дашборд разрешённого учреждения |
-| `/prescriptions/` | Перенаправление старых закладок на рабочую страницу пользователя |
 | `/prescriptions/create/` | Создание с системным автором и статусом NEW |
 | `/prescriptions/<id>/` | Карточка |
 | `/prescriptions/update/<id>/` | Редактирование с неизменяемым автором |

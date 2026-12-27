@@ -109,7 +109,7 @@ from .models import (
 )
 from .uploads import validate_uploaded_files
 from .private_files import private_path, download_name
-from .navigation import dashboard_url, safe_next
+from .navigation import safe_next
 
 
 logger = logging.getLogger(__name__)
@@ -475,16 +475,6 @@ def complete_order(request, pk):
         "institution_dashboard",
         institution_id=order.institution_id,
     )
-
-
-@login_required
-@require_safe
-def legacy_list_redirect(request):
-    """Send old registry bookmarks to the user's dashboard."""
-    if not (can_access_all_institutions(request.user) or has_own_institution(request.user)):
-        raise PermissionDenied("Недостаточно прав для работы с предписаниями.")
-    return redirect(dashboard_url(request.user))
-
 
 
 class OrderDetailView(

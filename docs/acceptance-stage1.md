@@ -101,7 +101,7 @@ is_staff/is_superuser. Условия TC-A3/TC-ADM исходной ПМИ и с
 | S1-BIZ-01 | Пятница/выходные, сегодня, 9/10/11 рабочих дней и просрочка дают ожидаемую индикацию | test_deadlines.CalendarTests и StatusTests |
 | S1-BIZ-02 | Команда меняет активные статусы, повторный запуск даёт 0, COMPLETED неизменен | test_command_updates_and_second_run_is_noop |
 | S1-FILTER-01 | Ввести в верхнюю строку номер и название школы. Проверить результаты, сообщение при отсутствии совпадений и очистку поиска | Проверка в браузере |
-| S1-FILTER-02 | Старая закладка открывает доступную рабочую страницу, чужое учреждение в параметрах не расширяет права | test_access.LegacyRegistryTests |
+| S1-FILTER-02 | Старый адрес `/prescriptions/` возвращает HTTP 404 для всех ролей и без входа | test_removed_registry_url_returns_404_for_every_role |
 | S1-FILTER-03 | В реестре более 20 записей доступны для поиска на одной странице | test_dashboard_contains_all_orders_for_live_search |
 | S1-DASH-01 | Директор видит только своё учреждение; статистика соответствует датам | dashboard.test_queries.DashboardTests плюс ручная сверка |
 | S1-PERF-01 | Число запросов не растёт с числом учреждений и не превышает 8 на тестовой странице | test_queries_do_not_grow_with_institution_count |
