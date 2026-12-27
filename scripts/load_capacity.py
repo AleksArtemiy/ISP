@@ -77,7 +77,7 @@ def main():
                 raise RuntimeError('Waitress worker did not start')
             warmup = Session(base, context)
             warmup.login('load-0@example.test', password)
-            for path in ('/', '/prescriptions/', f'/prescriptions/{order_id}/'):
+            for path in ('/', f'/prescriptions/{order_id}/'):
                 assert warmup.request(path)[0] == 200
             bases.append(base)
 
@@ -86,8 +86,7 @@ def main():
             values = [('login and redirect', session.login(f'load-{n}@example.test', password))]
             barrier.wait(timeout=120)
             for _ in range(2):
-                for label, path in (('dashboard', '/'), ('list', '/prescriptions/'),
-                                    ('detail', f'/prescriptions/{order_id}/')):
+                for label, path in (('dashboard', '/'), ('detail', f'/prescriptions/{order_id}/')):
                     start = time.perf_counter()
                     assert session.request(path)[0] == 200
                     values.append((label, time.perf_counter()-start))

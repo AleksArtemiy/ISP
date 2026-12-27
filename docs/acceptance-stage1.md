@@ -72,7 +72,7 @@ is_staff/is_superuser. Условия TC-A3/TC-ADM исходной ПМИ и с
 | S1-AUTH-07 | Случайные email не создают отдельные строки; окна с TTL 15 минут очищаются при входе и командой; свежие/занятые counters сохранены; индекс started_at существует | LoginThrottleTests и LoginThrottleConcurrencyTests |
 | S1-AUTH-08 | /admin/login/ использует тот же бюджет и не вызывает authenticate при блокировке; правильный пароль не расходует бюджет | admin_login/admin_success tests в accounts.test_throttling |
 | S1-AUTH-09 | Proxy: 40 одновременных успешных POST с одного NAT проходят; GET не расходует лимит; превышение 10r/s + burst=60 даёт 429 | Ручная проверка реального Nginx по deploy/nginx.conf.example |
-| S1-RBAC-01 | Проверить list/detail/create/update/complete для всех ролей | prescriptions.test_access.PrescriptionAccessTests |
+| S1-RBAC-01 | Проверить dashboard/detail/create/update/complete для всех ролей | prescriptions.test_access.PrescriptionAccessTests и dashboard.test_queries.DashboardTests |
 | S1-RBAC-02 | Директор А запрашивает А/Б и наоборот, включая прямой POST | test_director_cannot_access_other_order_even_by_post |
 | S1-RBAC-03 | Подменить institution/created_by_user/status в запросе создания и редактирования | test_post_tampering_on_create_and_update |
 | S1-RBAC-04 | Комитет/ADMIN редактируют запись: автор не меняется | test_creator_immutable_for_committee |
@@ -100,9 +100,9 @@ is_staff/is_superuser. Условия TC-A3/TC-ADM исходной ПМИ и с
 | S1-DATA-02 | Действие удаления пользователя деактивирует его, предписания остаются | test_user_action_deactivates_and_preserves_history |
 | S1-BIZ-01 | Пятница/выходные, сегодня, 9/10/11 рабочих дней и просрочка дают ожидаемую индикацию | test_deadlines.CalendarTests и StatusTests |
 | S1-BIZ-02 | Команда меняет активные статусы, повторный запуск даёт 0, COMPLETED неизменен | test_command_updates_and_second_run_is_noop |
-| S1-FILTER-01 | Комбинация номера, статуса, учреждения, органа и диапазонов дат выбирает нужные записи | test_access.FilterTests |
-| S1-FILTER-02 | Некорректный параметр и чужое institution у директора не расширяют queryset | FilterTests |
-| S1-FILTER-03 | Более 20 результатов: ссылки сохраняют и URL-кодируют фильтры | test_pagination_preserves_encoded_filters |
+| S1-FILTER-01 | Ввести в верхнюю строку номер и название школы. Проверить результаты, сообщение при отсутствии совпадений и очистку поиска | Проверка в браузере |
+| S1-FILTER-02 | Старая закладка открывает доступную рабочую страницу, чужое учреждение в параметрах не расширяет права | test_access.LegacyRegistryTests |
+| S1-FILTER-03 | В реестре более 20 записей доступны для поиска на одной странице | test_dashboard_contains_all_orders_for_live_search |
 | S1-DASH-01 | Директор видит только своё учреждение; статистика соответствует датам | dashboard.test_queries.DashboardTests плюс ручная сверка |
 | S1-PERF-01 | Число запросов не растёт с числом учреждений и не превышает 8 на тестовой странице | test_queries_do_not_grow_with_institution_count |
 | S1-DB-01 | Пустая PostgreSQL → migrate → роли → пользователи → вход → приложение | scripts/verify_stage1.py |
@@ -134,7 +134,7 @@ is_staff/is_superuser. Условия TC-A3/TC-ADM исходной ПМИ и с
 
 На изолированном стенде выполнить scripts/load_stage1.py: 30 отдельных
 сессий, 22 синтетических учреждения, 110 предписаний, восемь потоков Waitress.
-Сценарий включает вход с CSRF, dashboard → list → detail, два прохода.
+Сценарий включает вход с CSRF, dashboard → detail, два прохода.
 Фиксировать p50/p95/p99, ошибки и характеристики сервера. Требование к
 основным страницам — не более трёх секунд; для локального прогона контролируется
 p95, итоговая приёмка дополнительно рассматривает худшие случаи.

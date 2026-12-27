@@ -16,12 +16,12 @@ class SafeNextTests(SimpleTestCase):
                       "/%0a/evil.test", "/%252f/evil.test", "https://testserver@evil.test/", "relative/path"):
             with self.subTest(value=value):
                 request = RequestFactory().get("/", {"next": value})
-                self.assertEqual(safe_next(request), "/prescriptions/")
+                self.assertEqual(safe_next(request), "/")
 
     def test_same_host_is_normalized_to_local_url(self):
         for value in ("/institution/1/?q=a%26b", "http://testserver/institution/1/?q=a%26b"):
             self.assertEqual(safe_next(RequestFactory().get("/", {"next": value})), "/institution/1/?q=a%26b")
-        self.assertEqual(safe_next(RequestFactory().get("/", {"next": "http://testserver/a"}, secure=True)), "/prescriptions/")
+        self.assertEqual(safe_next(RequestFactory().get("/", {"next": "http://testserver/a"}, secure=True)), "/")
 
     def test_file_names_use_text_nodes(self):
         source = (settings.BASE_DIR / "apps/prescriptions/templates/prescriptions/order_form.html").read_text(encoding="utf-8")
@@ -61,10 +61,11 @@ class NavigationFlowTests(Stage1DataMixin, TestCase):
             response = self.client.get(url, {"next": "javascript:alert(123)"})
             self.assertEqual(response.status_code, 200)
             self.assertNotContains(response, "javascript:alert(123)")
-            self.assertEqual(response.context["next"], "/prescriptions/")
+            self.assertEqual(response.context["next"], "/")
 
     def test_create_and_edit_redirect_to_validated_next(self):
-        for value, expected in (("https://evil.test/", "/prescriptions/"), ("/institution/1/", "/institution/1/")):
+        for value, expected in (("https://evil.test/", "/"), ("/prescriptions/?page=2", "/"),
+                                ("/institution/1/", "/institution/1/")):
             number = "NEW-" + str(Order.objects.count())
             response = self.client.post(reverse("prescriptions:order_create"), self.payload(number, next=value))
             self.assertEqual(response.status_code, 302)
@@ -72,6 +73,17 @@ class NavigationFlowTests(Stage1DataMixin, TestCase):
             order = Order.objects.get(number=number)
             response = self.client.post(reverse("prescriptions:order_update", args=[order.pk]), self.payload(number, next=value))
             self.assertEqual(response["Location"], expected)
+
+    def test_director_returns_to_own_dashboard_from_detail_and_edit(self):
+        self.client.force_login(self.director)
+        dashboard = reverse('institution_dashboard', args=[self.inst.pk])
+        for name in ('order_detail', 'order_update'):
+            url = reverse('prescriptions:' + name, args=[self.order.pk])
+            response = self.client.get(url)
+            self.assertEqual(response.context['next'], dashboard)
+            self.assertContains(response, f'href="{dashboard}"')
+        response = self.client.post(url, self.payload(self.order.number))
+        self.assertRedirects(response, dashboard)
 
     def test_generic_edit_cannot_bypass_report_requirement(self):
         response = self.client.post(reverse("prescriptions:order_update", args=[self.order.pk]), self.payload(self.order.number, status="COMPLETED"))

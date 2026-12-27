@@ -26,15 +26,17 @@
                     <p>Надзорные органы • Новгородская область</p>
                 </div>
             </div>
+            {% if can_view_all_institutions or user.institution_id %}
             <div class="topbar-center">
-                <div class="search-box">
+                <form class="search-box" role="search" action="{% if institution.id %}{% url 'institution_dashboard' institution.id %}{% elif can_view_all_institutions %}{% url 'committee_dashboard' %}{% else %}{% url 'institution_dashboard' user.institution_id %}{% endif %}">
                     <svg fill="none" viewBox="0 0 24 24" stroke-width="2">
                         <circle cx="11" cy="11" r="7"/>
                         <path d="M20 20L17 17"/>
                     </svg>
-                    <input type="text" id="globalSearch" placeholder="Поиск по учреждениям, предписаниям...">
-                </div>
+                <input type="search" id="globalSearch" name="q" placeholder="Поиск по учреждениям и предписаниям" aria-label="Поиск по учреждениям и предписаниям" value="{{ request.GET.q }}">
+                </form>
             </div>
+            {% endif %}
             <div class="topbar-right">
                 <div class="committee">Комитет образования</div>
                 {% if can_view_all_institutions %}

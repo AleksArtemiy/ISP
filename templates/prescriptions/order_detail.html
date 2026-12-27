@@ -9,7 +9,7 @@
 
 {% block content %}
 <div class="prescription-detail-page">
-    <a class="detail-back" href="{% if next %}{{ next }}{% else %}{% url 'prescriptions:order_list' %}{% endif %}">
+    <a class="detail-back" href="{{ next }}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg>
         Назад
     </a>
@@ -104,7 +104,7 @@
         </div>
 
         <footer class="detail-actions">
-            <a class="detail-button detail-button--primary" href="{% url 'prescriptions:order_update' order.pk %}">
+            <a class="detail-button detail-button--primary" href="{% url 'prescriptions:order_update' order.pk %}?next={{ next|urlencode }}">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6L16 3Zm-2 2 5 5"/></svg>
                 Редактировать
             </a>

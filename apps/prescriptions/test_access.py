@@ -31,11 +31,11 @@ class PrescriptionAccessTests(Stage1DataMixin, TestCase):
         for user, allowed in ((self.admin, True), (self.system, True), (self.committee, True),
                               (self.director, True), (self.unknown, False), (self.unassigned, False)):
             self.client.force_login(user)
-            for path in ('/prescriptions/', '/prescriptions/create/', f'/prescriptions/{self.order.pk}/',
+            for path in ('/prescriptions/create/', f'/prescriptions/{self.order.pk}/',
                          f'/prescriptions/update/{self.order.pk}/', f'/prescriptions/complete/{self.order.pk}/'):
                 self.assertEqual(self.client.get(path).status_code, 200 if allowed else 403)
         self.client.logout()
-        self.assertEqual(self.client.get('/prescriptions/').status_code, 302)
+        self.assertEqual(self.client.get('/prescriptions/create/').status_code, 302)
 
     def test_director_cannot_access_other_order_even_by_post(self):
         self.client.force_login(self.director)
@@ -101,28 +101,30 @@ class PrescriptionAccessTests(Stage1DataMixin, TestCase):
         self.assertEqual(Order.objects.get(number='CREATED').order_violations.count(), 1)
 
 
-class FilterTests(Stage1DataMixin, TestCase):
-    def test_combined_filters_and_invalid_values_fail_closed(self):
-        self.client.force_login(self.committee)
-        response = self.client.get('/prescriptions/', {'q': 'A-', 'status': 'NEW', 'authority': self.authority.pk,
-            'institution': self.inst.pk, 'deadline_from': '2000-01-01', 'deadline_to': '2099-01-01'})
-        self.assertEqual(list(response.context['orders']), [self.order])
-        for params in ({'authority': 'abc'}, {'institution': '-1'}, {'status': 'bad'},
-                       {'deadline_from': 'garbage'}, {'issue_from': '2026-12-01', 'issue_to': '2026-01-01'}):
-            self.assertEqual(list(self.client.get('/prescriptions/', params).context['orders']), [])
+class LegacyRegistryTests(Stage1DataMixin, TestCase):
+    def test_bookmarks_redirect_to_the_authorized_dashboard(self):
+        for user, target in ((self.committee, '/'), (self.admin, '/'), (self.system, '/'),
+                             (self.director, f'/institution/{self.inst.pk}/')):
+            with self.subTest(user=user.email):
+                self.client.force_login(user)
+                response = self.client.get('/prescriptions/', {'institution': self.other_inst.pk, 'page': 2})
+                self.assertRedirects(response, target)
+                if user == self.director:
+                    self.assertNotContains(self.client.get(target), self.other_order.number)
 
-    def test_director_filter_never_expands_scope(self):
-        self.client.force_login(self.director)
-        for institution in ('', str(self.other_inst.pk), 'invalid'):
-            response = self.client.get('/prescriptions/', {'institution': institution})
-            self.assertNotIn(self.other_order, list(response.context['orders']))
+    def test_bookmarks_require_permission(self):
+        self.assertEqual(self.client.get('/prescriptions/').status_code, 302)
+        for user in (self.unknown, self.unassigned):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get('/prescriptions/').status_code, 403)
 
-    def test_pagination_preserves_encoded_filters(self):
+    def test_dashboard_contains_all_orders_for_live_search(self):
         self.client.force_login(self.committee)
         for n in range(25):
             Order.objects.create(number=f'A&{n}', institution=self.inst, authority=self.authority,
                 created_by_user=self.committee, issue_date=self.order.issue_date, deadline_date=self.order.deadline_date)
-        response = self.client.get('/prescriptions/', {'q': 'A&', 'authority': self.authority.pk})
-        self.assertEqual(len(response.context['orders']), 20)
-        self.assertContains(response, 'q=A%26')
-        self.assertContains(response, 'page=2')
+        response = self.client.get('/')
+        self.assertEqual(len(response.context['prescriptions']), 27)
+        self.assertContains(response, 'id="globalSearch"')
+        self.assertContains(response, 'A&amp;24')
+        self.assertContains(response, self.order.number)

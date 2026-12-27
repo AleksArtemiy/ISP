@@ -70,6 +70,8 @@
 </div>
 
 <!-- Таблица предписаний -->
+<div id="registry">
+<p class="search-empty" role="status" hidden>Предписаний не найдено</p>
 <div class="table-wrapper">
     <div class="table-header">
         <div></div>
@@ -133,12 +135,12 @@
             <li>Нет нарушений</li>
             {% endfor %}
         </ul>
-        <button class="edit-btn" data-id="{{ p.id }}">
+        <a class="edit-btn" href="{% url 'prescriptions:order_update' p.id %}?next={{ request.path }}" aria-label="Редактировать предписание">
             <svg fill="none" viewBox="0 0 24 24" stroke-width="2">
                 <path d="M12 20H21"/>
                 <path d="M16.5 3.5A2.1 2.1 0 0119.5 6.5L7 19L3 20L4 16L16.5 3.5Z"/>
             </svg>
-        </button>
+        </a>
     </div>
     {% empty %}
     <div class="table-row" style="grid-template-columns:1fr; text-align:center; padding:40px;">
@@ -147,6 +149,7 @@
     {% endfor %}
 </div>
 
+</div>
 <div class="funding-section" style="margin-top: 24px;">
     <strong>💰 Финансирование учреждения: {{ institution.funding|floatformat:0 }} ₽</strong>
     <div id="fundingRequestsList">(Заявки будут здесь)</div>
@@ -158,10 +161,6 @@
         document.getElementById('createFundingBtn')?.addEventListener('click', function() {
             alert('Форма заявки на финансирование (будет реализована)');
         });
-    });
-    profileBtn.addEventListener('click', function(e) {
-        e.stopPropagation();
-        dropdown.style.display = dropdown.style.display === 'block' ? 'none' : 'block';
     });
 </script>
 {% endblock %}
