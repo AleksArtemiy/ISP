@@ -493,23 +493,6 @@ body {
     margin-bottom: 6px;
 }
 
-.progress-fill {
-    height: 100%;
-    border-radius: 999px;
-}
-
-.progress.green .progress-fill {
-    background: #16c24a;
-}
-
-.progress.yellow .progress-fill {
-    background: #facc15;
-}
-
-.progress.pastel-green .progress-fill {
-    background: #a7f3d0;
-}
-
 .progress-text {
     font-size: 14px;
     font-weight: 600;
