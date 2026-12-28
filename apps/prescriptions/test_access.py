@@ -12,6 +12,47 @@ from .test_files import pdf_upload
 
 
 class PrescriptionAccessTests(Stage1DataMixin, TestCase):
+    def test_responsibility_follows_active_directors_and_preserves_the_author(self):
+        self.director.last_name = "Иванова"
+        self.director.first_name = "Мария"
+        self.director.save()
+        self.other_director.last_name = "Петров"
+        self.other_director.first_name = "Иван"
+        self.other_director.save()
+        self.client.force_login(self.committee)
+        detail = reverse("prescriptions:order_detail", args=[self.order.pk])
+        edit = reverse("prescriptions:order_update", args=[self.order.pk])
+        create = reverse("prescriptions:order_create")
+        for url in ("/", f"/institution/{self.inst.pk}/", detail, edit):
+            self.assertContains(self.client.get(url), "Иванова Мария")
+        self.assertEqual(self.client.get(create).context["form"].directors_by_institution, {
+            str(self.inst.pk): "Иванова Мария",
+            str(self.other_inst.pk): "Петров Иван",
+        })
+        self.other_director.institution = self.inst
+        self.other_director.save()
+        self.assertContains(self.client.get(detail), "Иванова Мария, Петров Иван")
+        self.director.is_active = False
+        self.director.save()
+        response = self.client.get(detail)
+        self.assertNotContains(response, "Иванова Мария")
+        self.assertContains(response, "Петров Иван")
+        self.assertEqual(response.context["order"].created_by_user_id, self.committee.pk)
+        self.assertContains(self.client.get(create, {"institution": self.other_inst.pk}), "Директор не назначен")
+
+    def test_multiline_violation_roundtrip_and_director_scope(self):
+        self.client.force_login(self.director)
+        text = "Обеспечить устранение дефектов покрытия.\n" + "Проверить территорию учреждения. " * 12
+        response = self.client.post("/prescriptions/create/", self.payload(**{"violations-0-text": text}))
+        self.assertEqual(response.status_code, 302)
+        order = Order.objects.get(number="CREATED")
+        self.assertEqual(order.order_violations.get().violation.description, text.strip())
+        form = self.client.get(f"/prescriptions/update/{order.pk}/")
+        self.assertContains(form, "<textarea")
+        self.assertContains(form, text.strip())
+        self.assertNotContains(form, self.other_director.email)
+        self.assertEqual(form.context["form"].responsible, self.director.email)
+
     def test_autocomplete_does_not_disclose_other_institution_violations(self):
         violation = Violation.objects.create(description='PRIVATE-B-ONLY')
         OrderViolation.objects.create(order=self.other_order, violation=violation)

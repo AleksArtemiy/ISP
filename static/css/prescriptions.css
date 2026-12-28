@@ -50,7 +50,6 @@ body {
     gap: 18px;
 }
 
-.search-box,
 .select-box {
     height: 58px;
     background: #f8fafc;
@@ -62,29 +61,10 @@ body {
     padding: 0 20px;
 }
 
-.search-box {
-    justify-content: flex-start;
-    gap: 14px;
-}
-
-.search-box svg,
 .select-box svg {
     width: 20px;
     height: 20px;
     stroke: #94a3b8;
-}
-
-.search-box input {
-    border: none;
-    outline: none;
-    background: transparent;
-    width: 100%;
-    font-size: 14px;
-    color: #334155;
-}
-
-.search-box input::placeholder {
-    color: #94a3b8;
 }
 
 .select-box {
@@ -194,6 +174,7 @@ body {
 .responsible {
     font-size: 17px;
     text-align: center;
+    overflow-wrap: anywhere;
 }
 
 /* ================= STATUS IN TABLE ================= */
@@ -219,6 +200,10 @@ body {
     background: #efe6aa;
 }
 
+.progress.red {
+    background: #ef4444;
+}
+
 .fill {
     height: 100%;
     border-radius: 999px;
@@ -233,7 +218,7 @@ body {
 }
 
 .fill.red {
-    background: var(--red);
+    background: #ef4444;
 }
 
 .status-text {
@@ -247,6 +232,10 @@ body {
 
 .status-text.yellow {
     color: #c98300;
+}
+
+.status-text.red-text {
+    color: #dc2626;
 }
 
 /* ================= EXPANDED CONTENT ================= */
@@ -278,6 +267,8 @@ body {
 
 .violation-list li {
     font-size: 16px;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
     padding: 8px 0;
     border-bottom: 1px dashed #e2e8f0;
     display: flex;

@@ -7,7 +7,7 @@
         <div><strong>Срок исполнения:</strong> {{ preview_data.deadline_date|date:"d.m.Y" }}</div>
         <div><strong>Учреждение:</strong> {{ preview_data.institution.short_name }}</div>
         <div><strong>Надзорный орган:</strong> {{ preview_data.authority.name }}</div>
-        <div><strong>Ответственный:</strong> {{ preview_data.created_by_user.get_full_name }}</div>
+        <div><strong>Ответственный:</strong> {{ preview_data.responsible }}</div>
         <div><strong>Статус:</strong> {{ preview_data.get_status_display }}</div>
     </div>
     

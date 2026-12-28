@@ -13,6 +13,7 @@ from apps.audit.events import Action, Result, observation
 from apps.institutions.models import Institution
 from apps.prescriptions.deadlines import deadline_display, warning_end
 from apps.prescriptions.models import Order
+from apps.prescriptions.responsibility import responsible_directors
 
 
 def committee_required(view):
@@ -52,13 +53,16 @@ def summary(queryset, today):
 
 def order_rows(queryset, today):
     result = []
-    for order in queryset.select_related("institution", "authority", "created_by_user").prefetch_related("order_violations__violation"):
+    orders = queryset.select_related("institution", "authority").annotate(
+        responsible=responsible_directors()
+    ).prefetch_related("order_violations__violation")
+    for order in orders:
         display = deadline_display(order, today)
         result.append({
             "id": order.pk, "number": order.number, "institution_id": order.institution_id,
             "institution_name": order.institution.short_name, "authority": order.authority.name,
             "due_date": order.deadline_date,
-            "responsible": order.created_by_user.get_full_name() or order.created_by_user.email,
+            "responsible": order.responsible,
             "violations": [v.violation.description for v in order.order_violations.all()],
             **display,
             "status": {"COMPLETED": "completed", "OVERDUE": "overdue", "EXPIRING": "expiring",

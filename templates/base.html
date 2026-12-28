@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>{% block title %}ИС "Реестр предписаний"{% endblock %}</title>
     {% load static %}
+    <link rel="icon" href="{% static 'favicon.ico' %}" sizes="any">
     <link rel="stylesheet" href="{% static 'css/committee_dashboard.css' %}">
     <link rel="stylesheet" href="{% static 'css/prescriptions.css' %}">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
@@ -40,12 +41,12 @@
             <div class="topbar-right">
                 <div class="committee">Комитет образования</div>
                 {% if can_view_all_institutions %}
-                    <a href="{% url 'committee_dashboard' %}" class="btn-back" style="text-decoration:none; padding:0 12px; height:36px; background:var(--blue-light); border-radius:12px; display:flex; align-items:center; font-size:14px; color:var(--blue);">
+                    <a href="{% url 'committee_dashboard' %}" class="btn-back">
                         📊 На главную
                     </a>
                 {% endif %}
 
-                <div class="notification-wrapper" id="notifBtn" style="position:relative; cursor:pointer;">
+                <div class="notification-wrapper" id="notifBtn">
                     <div class="notification" style="position:relative; display:flex; align-items:center; justify-content:center;">
                         <svg fill="none" viewBox="0 0 24 24" stroke-width="2" style="width:22px; height:22px;">
                             <path d="M15 17H5L7 14V10A5 5 0 0117 10V14L19 17H15Z"/>
@@ -56,7 +57,7 @@
                     </div>
 
                     <div class="notifications-dropdown" id="notifDropdown"
-                         style="display:none; position:absolute; right:0; top:46px; width:340px; max-height:420px; background:#fff; border-radius:16px; box-shadow:0 10px 30px rgba(15,59,92,0.15); border:1px solid #e2e8f0; z-index:1000; overflow:hidden;">
+                         style="display:none; max-height:420px; background:#fff; border-radius:16px; box-shadow:0 10px 30px rgba(15,59,92,0.15); border:1px solid #e2e8f0; overflow:hidden;">
                         <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border-bottom:1px solid #f1f5f9;">
                             <strong style="font-size:15px; color:#0f172a;">Уведомления</strong>
                         </div>

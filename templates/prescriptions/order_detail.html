@@ -42,7 +42,11 @@
                         <dd>{{ order.authority.name|default:"—" }}</dd>
                     </div>
                     <div class="detail-field">
-                        <dt>Ответственный (создатель)</dt>
+                        <dt>Ответственный</dt>
+                        <dd>{{ order.responsible }}</dd>
+                    </div>
+                    <div class="detail-field">
+                        <dt>Автор записи</dt>
                         <dd>{{ order.created_by_user.get_full_name|default:order.created_by_user.email }}</dd>
                     </div>
                     <div class="detail-field">

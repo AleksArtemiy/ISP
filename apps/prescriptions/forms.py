@@ -33,6 +33,7 @@
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.utils.functional import cached_property
 
 from apps.accounts.permissions import is_director
 from apps.institutions.models import Institution
@@ -41,6 +42,7 @@ from .models import (
     Order,
     SupervisoryAuthority,
 )
+from .responsibility import responsible_directors
 
 
 User = get_user_model()
@@ -109,16 +111,9 @@ class OrderForm(forms.ModelForm):
     )
 
     created_by_user = forms.ModelChoiceField(
-        queryset=User.objects.all().order_by(
-            "last_name",
-            "first_name",
-        ),
-        label="Создатель (ответственный)",
-        widget=forms.Select(
-            attrs={
-                "class": "form-control",
-            }
-        ),
+        queryset=User.objects.all(),
+        label="Автор записи",
+        widget=forms.HiddenInput(),
         required=False,
     )
 
@@ -283,12 +278,20 @@ class OrderForm(forms.ModelForm):
             creator,
         )
 
-        # Для директора поле не требуется показывать
-        # в интерфейсе.
+    @cached_property
+    def directors_by_institution(self):
+        institutions = self.fields["institution"].queryset
         if self.user_is_director:
-            field.widget = (
-                forms.HiddenInput()
-            )
+            institutions = institutions.filter(pk=self.user.institution_id)
+        elif self.institution_id is not None:
+            institutions = institutions.filter(pk=self.institution_id)
+        names = institutions.annotate(responsible=responsible_directors("pk")).values_list("pk", "responsible")
+        return {str(pk): name for pk, name in names}
+
+    @property
+    def responsible(self):
+        selected = str(self["institution"].value())
+        return self.directors_by_institution.get(selected, "Выберите учреждение")
 
     def _configure_institution(self):
         """
@@ -538,17 +541,12 @@ class ViolationTextForm(forms.Form):
 
     text = forms.CharField(
         label="Нарушение",
-        widget=forms.TextInput(
+        widget=forms.Textarea(
             attrs={
-                "class": (
-                    "form-control "
-                    "violation-input"
-                ),
-                "list": "violation-list",
-                "placeholder": (
-                    "Введите нарушение..."
-                ),
-                "autocomplete": "off",
+                "class": "form-control violation-input",
+                "rows": 2,
+                "aria-label": "Описание нарушения",
+                "placeholder": "Введите нарушение...",
             }
         ),
         required=False,

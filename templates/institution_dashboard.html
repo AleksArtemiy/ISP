@@ -4,11 +4,11 @@
 {% block title %}{{ institution.name }} - Реестр предписаний{% endblock %}
 
 {% block content %}
-<div class="section-header">
+<div class="section-header institution-heading">
     <h2>{{ institution.name }}</h2>
-    <div>
-        <a href="{% url 'prescriptions:order_create' %}?institution={{ institution.id }}&next={{ request.path }}" class="btn-primary" style="text-decoration:none;">➕ Создать предписание</a>
-        <button class="btn-primary" id="createFundingBtn" style="background:#2b6e4f; margin-left:0.5rem;">💰 Заявка на финансирование</button>
+    <div class="institution-actions">
+        <a href="{% url 'prescriptions:order_create' %}?institution={{ institution.id }}&next={{ request.path }}" class="btn-primary">➕ Создать предписание</a>
+        <button class="btn-primary" id="createFundingBtn">💰 Заявка на финансирование</button>
     </div>
 </div>
 
@@ -37,9 +37,9 @@
     </div>
     <div class="stat-card">
         <div class="stat-icon red-icon">
-            <svg fill="none" viewBox="0 0 24 24" stroke-width="2">
-                <path d="M12 9V13"/><path d="M12 17H12.01"/>
-                <path d="M10 3L2 17H22L14 3H10Z"/>
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3 3 20h18L12 3Z"/>
+                <path d="M12 9v4m0 3h.01"/>
             </svg>
         </div>
         <div class="stat-title">Просрочено</div>
@@ -103,7 +103,7 @@
                     {% elif p.status == 'overdue' %}red
                     {% elif p.status == 'expiring' %}yellow
                     {% else %}yellow{% endif %}" 
-                    style="width: {{ p.progress_percent|default:50 }}%">
+                    style="width: {{ p.progress_percent }}%">
                 </div>
             </div>
             <div class="status-text 
