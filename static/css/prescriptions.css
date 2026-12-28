@@ -193,28 +193,32 @@ body {
 }
 
 .progress.green {
-    background: var(--green-bg);
-    --progress-fill: #86efac;
+    background: #ccefd5;
 }
 
 .progress.yellow {
-    background: var(--yellow-bg);
-    --progress-fill: #fcd34d;
-}
-
-.progress.pastel-green {
-    background: #a7f3d0;
+    background: #efe6aa;
 }
 
 .progress.red {
-    background: #fca5a5;
+    background: #ef4444;
 }
 
-.progress-fill,
 .fill {
     height: 100%;
     border-radius: 999px;
-    background: var(--progress-fill, transparent);
+}
+
+.fill.green {
+    background: var(--green);
+}
+
+.fill.yellow {
+    background: var(--yellow);
+}
+
+.fill.red {
+    background: #ef4444;
 }
 
 .status-text {

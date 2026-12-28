@@ -493,6 +493,27 @@ body {
     margin-bottom: 6px;
 }
 
+.school-card .progress.pastel-green {
+    background: #6ee7b7;
+}
+
+.school-card .progress.red {
+    background: #fb8585;
+}
+
+.school-card .progress-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+.school-card .progress.green .progress-fill {
+    background: #4ade80;
+}
+
+.school-card .progress.yellow .progress-fill {
+    background: #facc15;
+}
+
 .progress-text {
     font-size: 14px;
     font-weight: 600;
