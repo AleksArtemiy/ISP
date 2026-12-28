@@ -1,12 +1,40 @@
+from datetime import timedelta
+
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.institutions.models import Institution
+from apps.prescriptions.models import Order
 from apps.test_support import Stage1DataMixin
 
 
 class DashboardTests(Stage1DataMixin, TestCase):
+    def test_one_overdue_order_marks_the_whole_school_at_any_completion_rate(self):
+        today = timezone.localdate()
+        self.order.deadline_date = today - timedelta(days=1)
+        self.order.save()
+        self.other_order.deadline_date = self.order.deadline_date
+        self.other_order.status = "COMPLETED"
+        self.other_order.save()
+        self.client.force_login(self.committee)
+        for completed in (0, 1):
+            with self.subTest(completed=completed):
+                if completed:
+                    Order.objects.create(
+                        number="A-2", institution=self.inst, authority=self.authority,
+                        created_by_user=self.committee, issue_date=today, deadline_date=today,
+                        status="COMPLETED",
+                    )
+                response = self.client.get("/")
+                cards = {card["id"]: card for card in response.context["institutions"]}
+                self.assertEqual(cards[self.inst.pk]["overdue_count"], 1)
+                self.assertEqual(cards[self.inst.pk]["progress_percent"], 50 * completed)
+                self.assertEqual(cards[self.inst.pk]["bar_color"], "red")
+                self.assertNotEqual(cards[self.other_inst.pk]["bar_color"], "red")
+                self.assertContains(response, 'class="progress red"')
+
     def test_queries_do_not_grow_with_institution_count(self):
         self.client.force_login(self.committee)
         with CaptureQueriesContext(connection) as first:

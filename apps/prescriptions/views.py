@@ -106,6 +106,7 @@ from .forms import (
     OrderForm,
     ViolationFormSet,
 )
+from .responsibility import responsible_directors
 from .models import (
     File,
     Order,
@@ -537,6 +538,7 @@ class OrderDetailView(
                 "authority",
                 "created_by_user",
             )
+            .annotate(responsible=responsible_directors())
             .prefetch_related(
                 "order_violations__violation",
                 "files",

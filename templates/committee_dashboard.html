@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Главная | Реестр предписаний</title>
+    <link rel="icon" href="{% static 'favicon.ico' %}" sizes="any">
     <link rel="stylesheet" href="{% static 'css/committee_dashboard.css' %}">
     <link rel="stylesheet" href="{% static 'css/prescriptions.css' %}">
 </head>
@@ -30,7 +31,7 @@
         <div class="topbar-right">
             <div class="committee">Комитет образования</div>
 
-            <div class="notification-wrapper" id="notifBtn" style="position:relative; cursor:pointer;">
+            <div class="notification-wrapper" id="notifBtn">
                 <div class="notification" style="position:relative; display:flex; align-items:center; justify-content:center;">
                     <svg fill="none" viewBox="0 0 24 24" stroke-width="2" style="width:22px; height:22px;">
                         <path d="M15 17H5L7 14V10A5 5 0 0117 10V14L19 17H15Z"></path>
@@ -41,7 +42,7 @@
                 </div>
 
                 <div class="notifications-dropdown" id="notifDropdown"
-                     style="display:none; position:absolute; right:0; top:46px; width:340px; max-height:420px; background:#fff; border-radius:16px; box-shadow:0 10px 30px rgba(15,59,92,0.15); border:1px solid #e2e8f0; z-index:1000; overflow:hidden;">
+                     style="display:none; max-height:420px; background:#fff; border-radius:16px; box-shadow:0 10px 30px rgba(15,59,92,0.15); border:1px solid #e2e8f0; overflow:hidden;">
                     <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border-bottom:1px solid #f1f5f9;">
                         <strong style="font-size:15px; color:#0f172a;">Уведомления</strong>
                     </div>
@@ -134,9 +135,9 @@
             </div>
             <div class="stat-card">
                 <div class="stat-icon red-icon">
-                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2">
-                        <path d="M12 9V13"></path><path d="M12 17H12.01"></path>
-                        <path d="M10 3L2 17H22L14 3H10Z"></path>
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3 3 20h18L12 3Z"/>
+                        <path d="M12 9v4m0 3h.01"/>
                     </svg>
                 </div>
                 <div class="stat-title">Просроченные</div>
@@ -193,15 +194,8 @@
                         <span>Прогресс выполнения</span>
                         <strong>{{ inst.completed_prescriptions }}/{{ inst.total_prescriptions }}</strong>
                     </div>
-                    <div class="progress">
-                        <div class="progress-fill 
-                            {% if inst.bar_color == 'green' %}green
-                            {% elif inst.bar_color == 'yellow' %}yellow
-                            {% elif inst.bar_color == 'red' %}red
-                            {% elif inst.bar_color == 'pastel-green' %}pastel-green
-                            {% endif %}"
-                            style="width: {{ inst.progress_percent }}%">
-                        </div>
+                    <div class="progress {{ inst.bar_color }}">
+                        <div class="progress-fill" style="width: {{ inst.progress_percent }}%"></div>
                     </div>
                     <div class="progress-text 
                         {% if inst.deadline_status == 'overdue' %}red-text
@@ -226,7 +220,7 @@
                             </div>
                         </div>
                         <div class="school-stat red">
-                            <svg fill="none" viewBox="0 0 24 24" stroke-width="2">
+                            <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                                 <circle cx="12" cy="12" r="9"></circle>
                                 <path d="M12 8V13"></path><path d="M12 16H12.01"></path>
                             </svg>

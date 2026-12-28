@@ -40,13 +40,15 @@ body {
 
 .topbar {
     width: 100%;
-    height: 72px;
+    min-height: 72px;
     background: #fff;
     border-bottom: 1px solid var(--border);
     display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
     align-items: center;
     justify-content: space-between;
-    padding: 0 30px;
+    padding: 10px 30px;
 }
 
 .topbar-left {
@@ -81,7 +83,7 @@ body {
 }
 
 .topbar-center {
-    flex: 1;
+    flex: 1 1 340px;
     display: flex;
     justify-content: center;
 }
@@ -125,13 +127,17 @@ body {
 }
 
 .topbar-right {
+    position: relative;
     display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     align-items: center;
     gap: 18px;
 }
 
-.committee {
-    height: 40px;
+.committee,
+.topbar .btn-back {
+    min-height: 40px;
     padding: 0 16px;
     background: var(--blue-light);
     border: 1px solid #bfdbfe;
@@ -141,6 +147,24 @@ body {
     align-items: center;
     font-size: 14px;
     font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.topbar .btn-back:hover {
+    background: #dbeafe;
+}
+
+.notification-wrapper {
+    cursor: pointer;
+}
+
+.notifications-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: min(340px, 100%);
+    z-index: 20;
 }
 
 .notification {
@@ -199,6 +223,8 @@ body {
 .profile-info {
     display: flex;
     flex-direction: column;
+    max-width: 240px;
+    overflow-wrap: anywhere;
 }
 
 .profile-info h3 {
@@ -212,6 +238,7 @@ body {
 }
 
 .dropdown-arrow {
+    flex-shrink: 0;
     width: 18px;
     height: 18px;
     stroke: #64748b;
@@ -219,7 +246,8 @@ body {
 
 .profile-dropdown {
     position: absolute;
-    top: 60px;
+    top: calc(100% + 8px);
+    z-index: 10;
     right: 0;
     width: 190px;
     background: #fff;
@@ -291,6 +319,7 @@ body {
 }
 
 .stat-icon svg {
+    flex-shrink: 0;
     width: 28px;
     height: 28px;
 }
@@ -306,6 +335,7 @@ body {
 }
 .red-icon svg {
     stroke: var(--red);
+    overflow: visible;
 }
 .yellow-icon {
     background: #fef9c3;
@@ -361,11 +391,36 @@ body {
     overflow-wrap: anywhere;
 }
 
+.institution-heading h2 {
+    flex: 1 1 360px;
+}
+
 .institution-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+}
+
+.institution-actions .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    max-width: 100%;
+    text-align: center;
+    text-decoration: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#createFundingBtn {
+    background: #2b6e4f;
+}
+
+#createFundingBtn:hover {
+    background: #225b41;
 }
 
 .section-header span {
@@ -434,13 +489,8 @@ body {
     font-weight: 600;
 }
 
-.progress {
-    width: 100%;
-    height: 12px;
-    background: #dcfce7;
-    border-radius: 999px;
-    overflow: hidden;
-    margin-bottom: 14px;
+.school-card .progress {
+    margin-bottom: 6px;
 }
 
 .progress-fill {
@@ -448,11 +498,16 @@ body {
     border-radius: 999px;
 }
 
-.progress-fill.green {
+.progress.green .progress-fill {
     background: #16c24a;
 }
-.progress-fill.red {
-    background: #ff2d2d;
+
+.progress.yellow .progress-fill {
+    background: #facc15;
+}
+
+.progress.pastel-green .progress-fill {
+    background: #a7f3d0;
 }
 
 .progress-text {
@@ -475,6 +530,7 @@ body {
 
 .school-stats {
     display: flex;
+    flex-wrap: wrap;
     gap: 34px;
     margin-bottom: 24px;
 }
@@ -486,6 +542,7 @@ body {
 }
 
 .school-stat svg {
+    flex-shrink: 0;
     width: 18px;
     height: 18px;
     stroke: #94a3b8;
@@ -577,22 +634,27 @@ body {
     }
 }
 
+@media (min-width: 1101px) and (max-width: 1440px) {
+    .topbar-center {
+        order: 1;
+        flex-basis: 100%;
+    }
+}
+
 @media (max-width: 1100px) {
     .topbar {
         flex-direction: column;
-        height: auto;
         gap: 18px;
         padding: 20px;
     }
     .topbar-center {
+        flex: none;
         width: 100%;
     }
     .search-box {
         width: 100%;
     }
     .topbar-right {
-        max-width: 100%;
-        flex-wrap: wrap;
         justify-content: center;
         gap: 12px;
     }
@@ -618,17 +680,11 @@ body {
         display: none;
     }
     .notification-wrapper {
-        margin-left: auto;
+        order: 1;
     }
     .profile {
-        width: 100%;
-        justify-content: center;
-    }
-    .profile-info {
-        overflow-wrap: anywhere;
-    }
-    .notifications-dropdown {
-        max-width: calc(100vw - 32px);
+        width: calc(100% - 52px);
+        justify-content: flex-start;
     }
 }
 
@@ -644,88 +700,6 @@ body {
         font-size: 13px;
     }
     .school-stats {
-        flex-wrap: wrap;
         gap: 16px;
     }
 }
-
-/* Для жёлтого прогресс-бара */
-.progress-fill.yellow {
-    background: #facc15;
-}
-
-/* Для пастельно-зелёного (нет предписаний) */
-.progress-fill.pastel-green {
-    background: #a7f3d0;;
-}
-
-/* .progress.red .fill { background: #ef4444; }
-.status-text.red-text { color: #ef4444; }
-
-.progress.red .fill { background: #ef4444; } */
-/* Прогресс-бар */
-.progress {
-    width: 100%;
-    height: 8px;
-    background: #e2e8f0;
-    border-radius: 8px;
-    overflow: hidden;
-    margin: 4px 0;
-}
-
-.progress .fill {
-    height: 100%;
-    border-radius: 8px;
-    transition: width 0.3s ease;
-}
-
-/* Цвета заполнения */
-.progress .fill.green {
-    background: #22c55e;  /* зелёный */
-}
-.progress .fill.yellow {
-    background: #eab308;  /* жёлтый */
-}
-.progress .fill.red {
-    background: #ef4444;  /* красный */
-}
-
-/* Текст статуса */
-.status-text.green {
-    color: #22c55e;
-}
-.status-text.yellow {
-    color: #eab308;
-}
-.status-text.red-text {
-    color: #ef4444;
-}
-
-/* Цвета заполнения — принудительно */
-.progress .fill.green {
-    background: #22c55e !important;
-}
-.progress .fill.yellow {
-    background: #eab308 !important;
-}
-.progress .fill.red {
-    background: #ef4444 !important;
-}
-
-div.progress .fill.green {
-    background: #22c55e;
-}
-div.progress .fill.yellow {
-    background: #eab308;
-}
-div.progress .fill.red {
-    background: #ef4444;
-}
-
-.progress .fill.green { background: #22c55e !important; }
-.progress .fill.yellow { background: #eab308 !important; }
-.progress .fill.red { background: #ef4444 !important; }
-/* Для уверенности: */
-.fill.green { background: #22c55e !important; }
-.fill.yellow { background: #eab308 !important; }
-.progress.red { background: #ef4444 !important; }

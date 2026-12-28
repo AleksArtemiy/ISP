@@ -103,19 +103,20 @@
                             {{ form.authority.errors }}
                         </div>
 
+                        {{ form.created_by_user }}
+                        {{ form.created_by_user.errors }}
+                        <div class="form-field{% if is_director %} form-field--wide{% endif %}">
+                            <span class="form-field-label">Ответственный</span>
+                            <div class="form-readonly" id="responsibleDirector" aria-live="polite">{{ form.responsible }}</div>
+                        </div>
+                        {% if not hide_institution_fields %}
+                            {{ form.directors_by_institution|json_script:"institution-directors" }}
+                        {% endif %}
+
                         {% if is_director %}
-                            {{ form.created_by_user }}
                             {{ form.status }}
-                            {{ form.created_by_user.errors }}
                             {{ form.status.errors }}
                         {% else %}
-                            <div class="form-field">
-                                <label for="{{ form.created_by_user.id_for_label }}">Ответственный (создатель)</label>
-                                {{ form.created_by_user }}
-                                <p class="form-help">Автор записи определяется системой и не может быть изменён.</p>
-                                {{ form.created_by_user.errors }}
-                            </div>
-
                             <div class="form-field">
                                 <label for="{{ form.status.id_for_label }}">Статус <span aria-hidden="true">*</span></label>
                                 {{ form.status }}
@@ -176,6 +177,7 @@
                             </tbody>
                         </table>
                     </div>
+                    <template id="violationField">{{ violation_formset.empty_form.text }}</template>
                     <datalist id="violation-list">
                         {% for violation in violation_list %}
                             <option value="{{ violation }}"></option>
@@ -239,9 +241,20 @@
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    const directors = document.getElementById('institution-directors');
+    if (directors) {
+        const names = JSON.parse(directors.textContent);
+        const institution = document.getElementById('id_institution');
+        const responsible = document.getElementById('responsibleDirector');
+        institution.addEventListener('change', () => {
+            responsible.textContent = names[institution.value] || 'Выберите учреждение';
+        });
+    }
+
     const table = document.getElementById('violationsTable');
     const tbody = table.querySelector('tbody');
     const addBtn = document.getElementById('addViolationBtn');
+    const fieldTemplate = document.getElementById('violationField');
 
     function updateFormIndexes() {
         const totalFormsInput = document.querySelector('#id_violations-TOTAL_FORMS');
@@ -253,31 +266,27 @@ document.addEventListener('DOMContentLoaded', function() {
             const input = row.querySelector('.violation-input');
             const removeButton = row.querySelector('.remove-violation');
             if (input) {
-                input.name = input.name.replace(/violations-\d+-/, `violations-${index}-`);
-                input.id = input.id.replace(/violations-\d+-/, `violations-${index}-`);
+                input.name = `violations-${index}-text`;
+                input.id = `id_violations-${index}-text`;
+                input.setAttribute('aria-label', `Описание нарушения ${index + 1}`);
             }
             if (removeButton) removeButton.setAttribute('aria-label', `Удалить нарушение ${index + 1}`);
         });
     }
 
     function createViolationRow() {
-        const currentCount = tbody.querySelectorAll('tr').length;
         const row = document.createElement('tr');
         row.className = 'violation-row-enter';
         row.innerHTML = `
-            <td>
-                <input type="text" name="violations-${currentCount}-text"
-                       id="id_violations-${currentCount}-text"
-                       class="form-control violation-input" list="violation-list"
-                       placeholder="Введите нарушение..." autocomplete="off">
-            </td>
+            <td></td>
             <td class="violation-action">
-                <button type="button" class="remove-violation" aria-label="Удалить нарушение ${currentCount + 1}">
+                <button type="button" class="remove-violation">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M4 7h16M9 7V4h6v3M8 11v6M12 11v6M16 11v6M6 7l1 14h10l1-14"></path>
                     </svg>
                 </button>
             </td>`;
+        row.cells[0].appendChild(fieldTemplate.content.cloneNode(true));
         return row;
     }
 
@@ -299,12 +308,70 @@ document.addEventListener('DOMContentLoaded', function() {
             const input = row.querySelector('.violation-input');
             if (input) {
                 input.value = '';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
                 input.focus();
             }
         }
     });
 
     updateFormIndexes();
+
+    const descriptions = Array.from(document.getElementById('violation-list').options, option => option.value);
+    const suggestions = document.createElement('div');
+    suggestions.className = 'violation-suggestions';
+    suggestions.hidden = true;
+    suggestions.setAttribute('role', 'group');
+    suggestions.setAttribute('aria-label', 'Ранее добавленные нарушения');
+
+    function resizeField(input) {
+        if (CSS.supports('field-sizing', 'content')) return;
+        input.style.height = 'auto';
+        input.style.height = `${input.scrollHeight + 2}px`;
+    }
+
+    function resizeFields() {
+        tbody.querySelectorAll('.violation-input').forEach(resizeField);
+    }
+
+    resizeFields();
+    window.addEventListener('resize', resizeFields);
+
+    tbody.addEventListener('input', event => {
+        const input = event.target;
+        if (!input.matches('.violation-input')) return;
+        resizeField(input);
+        suggestions.replaceChildren();
+        suggestions.hidden = true;
+        const term = input.value.trim().toLowerCase();
+        if (!term) return;
+        const matches = descriptions.filter(text => text !== input.value && text.toLowerCase().includes(term));
+        for (const text of matches.slice(0, 5)) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = text;
+            button.addEventListener('click', () => {
+                input.value = text;
+                suggestions.hidden = true;
+                resizeField(input);
+                input.focus();
+            });
+            suggestions.appendChild(button);
+        }
+        if (matches.length) {
+            input.after(suggestions);
+            suggestions.hidden = false;
+        }
+    });
+
+    tbody.addEventListener('focusout', event => {
+        if (!suggestions.contains(event.relatedTarget)) suggestions.hidden = true;
+    });
+    tbody.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !suggestions.hidden) {
+            suggestions.previousElementSibling.focus();
+            suggestions.hidden = true;
+        }
+    });
 
     let selectedFiles = [];
     const dropArea = document.getElementById('drop-area');

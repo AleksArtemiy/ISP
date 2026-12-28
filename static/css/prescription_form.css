@@ -190,6 +190,7 @@
 .prescription-form textarea,
 .prescription-form .form-readonly {
     width: 100%;
+    overflow-wrap: anywhere;
     min-height: 46px;
     padding: 11px 14px;
     border: 1px solid #dbe3ec;
@@ -232,6 +233,7 @@
 }
 
 .prescription-form input[aria-invalid="true"],
+.prescription-form textarea[aria-invalid="true"],
 .prescription-form select[aria-invalid="true"] {
     border-color: #dc2626;
 }
@@ -279,6 +281,7 @@
 
 .prescription-form .violations-table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0 8px;
 }
@@ -295,7 +298,7 @@
 
 .prescription-form .violations-table th:last-child,
 .prescription-form .violation-action {
-    width: 56px;
+    width: 60px;
     text-align: center;
 }
 
@@ -317,9 +320,38 @@
 }
 
 .prescription-form .violation-input {
-    min-width: 240px;
+    display: block;
+    min-width: 0;
+    min-height: 66px;
+    field-sizing: content;
+    resize: vertical;
+    overflow-wrap: anywhere;
+}
+
+.prescription-form .violation-suggestions {
+    margin-top: 6px;
+    border: 1px solid #dbe3ec;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.prescription-form .violation-suggestions button {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
     border: 0;
-    box-shadow: none;
+    background: white;
+    color: #0f3b5c;
+    text-align: left;
+    font: inherit;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.prescription-form .violation-suggestions button:hover,
+.prescription-form .violation-suggestions button:focus-visible {
+    background: #e6f0f9;
 }
 
 .prescription-form .violation-input:focus {
